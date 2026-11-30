@@ -1,0 +1,5 @@
+{
+  "name": "statusline-installer",
+  "version": "0.1.0",
+  "description": "Installs a status line (context, cost, model, email, effort, cwd, repo, branch) with /statusline-install"
+}

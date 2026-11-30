@@ -1,0 +1,5 @@
+{
+  "name": "statusline-installer",
+  "owner": { "name": "agrublev" },
+  "plugins": [{ "name": "statusline-installer", "source": "./" }]
+}
