@@ -5,6 +5,20 @@ const SCRIPT = 'statusline-command.sh'
 
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
+/**
+ * The shell line the person runs to set `statusLine`. Claude Code refuses a
+ * mod's own write to a settings file, so the mod never makes that change.
+ * It backs the file up first and leaves it alone when jq fails.
+ */
+const settingsLine = (settingsPath: string, command: string) =>
+  [
+    `f=${quote(settingsPath)};`,
+    `[ -f "$f" ] || echo '{}' > "$f";`,
+    'cp "$f" "$f.bak" &&',
+    `jq --arg c ${quote(command)} '.statusLine={type:"command",command:$c}' "$f.bak" > "$f.tmp" &&`,
+    'cat "$f.tmp" > "$f" && rm "$f.tmp"',
+  ].join(' ')
+
 /** Parses settings.json text; null when it is not a JSON object. */
 const parseSettings = (text: string) => {
   try {
@@ -52,6 +66,7 @@ export const register: Register = on => {
     const scriptPath = `${dir}/${SCRIPT}`
     const settingsPath = `${dir}/settings.json`
     const notes: string[] = []
+    let step = ''
 
     try {
       // Read and check everything before the first write.
@@ -90,13 +105,7 @@ export const register: Register = on => {
           (/^[\w./-]+$/.test(scriptPath) && current === `bash ${scriptPath}`))
 
       if (!isSet) {
-        if (hasSettings) {
-          await $.fs.write(`${settingsPath}.bak`, before)
-          notes.push(`Old settings saved to ${settingsPath}.bak`)
-        }
-        const merged = { ...settings, statusLine: { type: 'command', command } }
-        await $.fs.write(settingsPath, `${JSON.stringify(merged, null, 2)}\n`)
-        notes.push(`Set statusLine in ${settingsPath}`)
+        step = settingsLine(settingsPath, command)
       }
     } catch (error) {
       return {
@@ -111,6 +120,16 @@ export const register: Register = on => {
 
     if (!hasJq) {
       notes.push('Warning: jq is not installed. The status line needs it.')
+    }
+
+    if (step) {
+      notes.push(
+        'One step left: a mod may not edit settings.json, so run this yourself',
+        '(in a terminal, or here after "! "):',
+        '',
+        step,
+        '',
+      )
     }
 
     if (notes.length === 0) {

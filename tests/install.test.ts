@@ -22,6 +22,10 @@ const fake = (on: any, files: Record<string, string>) => {
     value: e.path.includes('/scripts/') ? 'NEW SCRIPT' : files[e.path],
   }))
   on('fs.write', (_: unknown, e: { path: string; text: string }) => {
+    // As the engine does: a mod may not write a settings file.
+    if (e.path.endsWith('/settings.json')) {
+      throw new Error('settings file is not for plugins to write')
+    }
     files[e.path] = e.text
 
     return { value: undefined }
@@ -33,24 +37,23 @@ const fake = (on: any, files: Record<string, string>) => {
   return files
 }
 
-test('a fresh folder gets the script and settings', async ($, on) => {
+test('a fresh folder gets the script and the line to run', async ($, on) => {
   const files = fake(on, {})
-  await $.command.run(RUN)
+  const ran = await $.command.run(RUN)
 
   expect(files[SCRIPT]).toBe('NEW SCRIPT')
-  expect(JSON.parse(files[SETTINGS] ?? '').statusLine.command).toBe(
-    `bash '${SCRIPT}'`,
-  )
+  expect(files[SETTINGS]).toBe(undefined)
+  expect(ran.text?.includes(`f='${SETTINGS}';`)).toBe(true)
 })
 
-test('other settings stay and old files are backed up', async ($, on) => {
+test('settings are left to the person, an old script is kept', async ($, on) => {
   const before = '{"theme":"auto","statusLine":{"type":"command","command":"x"}}'
   const files = fake(on, { [SETTINGS]: before, [SCRIPT]: 'OLD' })
-  await $.command.run(RUN)
+  const ran = await $.command.run(RUN)
 
-  expect(JSON.parse(files[SETTINGS] ?? '').theme).toBe('auto')
-  expect(files[`${SETTINGS}.bak`]).toBe(before)
+  expect(files[SETTINGS]).toBe(before)
   expect(files[`${SCRIPT}.bak`]).toBe('OLD')
+  expect(ran.text?.includes('One step left')).toBe(true)
 })
 
 test('an installed folder is left alone', async ($, on) => {
