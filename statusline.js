@@ -2,6 +2,7 @@
 // Claude Code status line. To restyle it, edit `template` below: nothing else.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import chalk from "chalk";
 
 chalk.level = 1; // Output is piped to Claude Code, so turn colour on by hand.
@@ -107,9 +108,40 @@ const readEmail = () => {
     }
 };
 
+/** The repo's git folder for `cwd` (following a worktree's `.git` file), or ''. */
+const findGitDir = (cwd) => {
+    for (let dir = cwd; ; dir = path.dirname(dir)) {
+        const dotGit = path.join(dir, ".git");
+        try {
+            if (fs.statSync(dotGit).isDirectory()) return dotGit;
+            const link = /^gitdir: (.+)$/m.exec(fs.readFileSync(dotGit, "utf8"));
+            return link ? path.resolve(dir, link[1].trim()) : "";
+        } catch {
+            if (dir === path.dirname(dir)) return "";
+        }
+    }
+};
+
+/** Reads the branch from HEAD without starting git; undefined when unsure. */
+const readBranchFast = (cwd) => {
+    const gitDir = findGitDir(cwd);
+    if (!gitDir) return "";
+    try {
+        const head = fs.readFileSync(path.join(gitDir, "HEAD"), "utf8").trim();
+        if (/^[0-9a-f]{40,64}$/.test(head)) return ""; // Detached HEAD.
+        const ref = /^ref: refs\/heads\/(.+)$/.exec(head);
+
+        return ref ? ref[1] : undefined;
+    } catch {
+        return undefined;
+    }
+};
+
 /** '' outside a repo, on a detached HEAD, or when the folder is gone. */
 const readBranch = (cwd) => {
     if (!cwd || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return "";
+    const fast = readBranchFast(cwd);
+    if (fast !== undefined) return fast;
     try {
         return execFileSync(
             "git",
