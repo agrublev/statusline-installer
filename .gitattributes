@@ -1,0 +1,3 @@
+# Recorded cases must stay byte-for-byte (one input has CRLF on purpose).
+rust/app-cases/** -text linguist-generated
+bin/* binary

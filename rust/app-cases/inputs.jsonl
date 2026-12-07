@@ -1,0 +1,108 @@
+{"name": "full", "args": [], "stdin": "{\"model\":{\"display_name\":\"Opus\"},\"context_window\":{\"used_percentage\":31},\"cost\":{\"total_cost_usd\":1.5},\"effort\":{\"level\":\"high\"},\"fast_mode\":true,\"cwd\":\"/home/tester/app\",\"workspace\":{\"repo\":{\"owner\":\"acme\",\"name\":\"app\"}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":{\"emailAddress\":\"a@b.co\"}}"}}
+{"name": "empty-object", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "empty-stdin", "args": [], "stdin": "", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "invalid-json", "args": [], "stdin": "{nope", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "null", "args": [], "stdin": "null", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "number", "args": [], "stdin": "5", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "array", "args": [], "stdin": "[]", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "string", "args": [], "stdin": "\"x\"", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "two-values", "args": [], "stdin": "{\"model\":{\"display_name\":\"A\"}} {\"model\":{\"display_name\":\"B\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "bad-then-good", "args": [], "stdin": "5 {\"model\":{\"display_name\":\"B\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "good-then-parse-error", "args": [], "stdin": "{\"model\":{\"display_name\":\"A\"}} {bad", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "thinking-on", "args": [], "stdin": "{\"thinking\":{\"enabled\":true}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "thinking-off", "args": [], "stdin": "{\"thinking\":{\"enabled\":false}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "effort-wins", "args": [], "stdin": "{\"effort\":{\"level\":\"low\"},\"thinking\":{\"enabled\":true}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "effort-zero", "args": [], "stdin": "{\"effort\":{\"level\":0}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "effort-empty", "args": [], "stdin": "{\"effort\":{\"level\":\"\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "effort-false", "args": [], "stdin": "{\"effort\":{\"level\":false},\"thinking\":{\"enabled\":\"yes\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "effort-object", "args": [], "stdin": "{\"effort\":{\"level\":{\"a\":[1,2.50]}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "effort-not-object", "args": [], "stdin": "{\"effort\":\"high\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-8.4", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":8.4}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-8.5", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":8.5}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-str-8.5", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":\"8.5\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-dot", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":\".\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-dotdot", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":\"1..2\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-trail", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":\"1.\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-lead", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":\".5\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-zeros", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":\"007\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-neg", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":-3}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-exp", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":1e5}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-EXP", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":1E5}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-frac0", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":1.000}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-huge", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":99999999999999999999999.5}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-tiny", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":0.0000001}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-half", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":0.5}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-2.5", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":2.5}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-true", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":true}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-false", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":false}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-obj", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":{\"a\":1}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-abc", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":\"abc\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-empty", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":\"\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-sci-small", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":123e-2}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "pct-negzero", "args": [], "stdin": "{\"context_window\":{\"used_percentage\":-0}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cost-zero", "args": [], "stdin": "{\"cost\":{\"total_cost_usd\":0}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cost-2.675", "args": [], "stdin": "{\"cost\":{\"total_cost_usd\":2.675}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cost-0.125", "args": [], "stdin": "{\"cost\":{\"total_cost_usd\":0.125}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cost-1.005", "args": [], "stdin": "{\"cost\":{\"total_cost_usd\":1.005}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cost-str", "args": [], "stdin": "{\"cost\":{\"total_cost_usd\":\"3.14159\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cost-big", "args": [], "stdin": "{\"cost\":{\"total_cost_usd\":123456789.999}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cost-null", "args": [], "stdin": "{\"cost\":{\"total_cost_usd\":null}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cost-arr", "args": [], "stdin": "{\"cost\":{\"total_cost_usd\":[1]}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-missing", "args": [], "stdin": "{\"model\":{}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-empty", "args": [], "stdin": "{\"model\":{\"display_name\":\"\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-null", "args": [], "stdin": "{\"model\":{\"display_name\":null}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-false", "args": [], "stdin": "{\"model\":{\"display_name\":false}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-num", "args": [], "stdin": "{\"model\":{\"display_name\":5}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-exp", "args": [], "stdin": "{\"model\":{\"display_name\":1e5}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-float", "args": [], "stdin": "{\"model\":{\"display_name\":2.50}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-obj", "args": [], "stdin": "{\"model\":{\"display_name\":{\"b\":{\"c\":[1,\"x\"]},\"a\":null}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-arr", "args": [], "stdin": "{\"model\":{\"display_name\":[1,[]]}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-emptyobj", "args": [], "stdin": "{\"model\":{\"display_name\":{}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-newline", "args": [], "stdin": "{\"model\":{\"display_name\":\"Op\\nus\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-unicode", "args": [], "stdin": "{\"model\":{\"display_name\":\"\u00d3p\u00fcs \u2728\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-tab", "args": [], "stdin": "{\"model\":{\"display_name\":\"a\\tb\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-escape", "args": [], "stdin": "{\"model\":{\"display_name\":\"\\u001b[31mred\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "model-surrogate", "args": [], "stdin": "{\"model\":{\"display_name\":\"\\ud83d\\ude00\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-home", "args": [], "stdin": "{\"cwd\":\"/home/tester\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-under-home", "args": [], "stdin": "{\"cwd\":\"/home/tester/a/b\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-home-prefix", "args": [], "stdin": "{\"cwd\":\"/home/testering/x\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-outside", "args": [], "stdin": "{\"cwd\":\"/usr/local\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-workspace-wins", "args": [], "stdin": "{\"cwd\":\"/a\",\"workspace\":{\"current_dir\":\"/b\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-workspace-empty", "args": [], "stdin": "{\"cwd\":\"/a\",\"workspace\":{\"current_dir\":\"\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-workspace-null", "args": [], "stdin": "{\"cwd\":\"/a\",\"workspace\":{\"current_dir\":null}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-number", "args": [], "stdin": "{\"cwd\":42}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-home-empty", "args": [], "stdin": "{\"cwd\":\"\"}", "env": {"HOME": "", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "cwd-abs-home-empty", "args": [], "stdin": "{\"cwd\":\"/x/y\"}", "env": {"HOME": "", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "workspace-string", "args": [], "stdin": "{\"workspace\":\"w\",\"model\":{\"display_name\":\"M\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "repo-true", "args": [], "stdin": "{\"workspace\":{\"repo\":true}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "repo-string", "args": [], "stdin": "{\"workspace\":{\"repo\":\"x\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "repo-no-owner", "args": [], "stdin": "{\"workspace\":{\"repo\":{\"name\":\"n\"}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "repo-owner-false", "args": [], "stdin": "{\"workspace\":{\"repo\":{\"owner\":false,\"name\":\"n\"}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "repo-owner-number", "args": [], "stdin": "{\"workspace\":{\"repo\":{\"owner\":7,\"name\":\"n\"}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "repo-empty-obj", "args": [], "stdin": "{\"workspace\":{\"repo\":{}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "repo-false", "args": [], "stdin": "{\"workspace\":{\"repo\":false}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "fast-string", "args": [], "stdin": "{\"fast_mode\":\"true\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "fast-one", "args": [], "stdin": "{\"fast_mode\":1}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "fast-false", "args": [], "stdin": "{\"fast_mode\":false}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "email-missing-file", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "email-invalid", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{oops"}}
+{"name": "email-number", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":{\"emailAddress\":42}}"}}
+{"name": "email-object", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":{\"emailAddress\":{\"x\":1}}}"}}
+{"name": "email-false", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":{\"emailAddress\":false}}"}}
+{"name": "email-two-values", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":{\"emailAddress\":\"a@x\"}} {\"oauthAccount\":{\"emailAddress\":\"b@x\"}}"}}
+{"name": "email-oauth-string", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":\"s\"}"}}
+{"name": "email-newline", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":{\"emailAddress\":\"a\\nb\\n\\n\"}}"}}
+{"name": "email-from-home", "args": [], "stdin": "{}", "env": {"HOME": "h", "CLAUDE_CONFIG_DIR": ""}, "files": {"h/.claude.json": "{\"oauthAccount\":{\"emailAddress\":\"home@x\"}}"}}
+{"name": "email-cfg-is-dir", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json/.keep": ""}}
+{"name": "branch-not-repo", "args": [], "stdin": "{\"cwd\":\"plain\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"plain/.keep": ""}}
+{"name": "branch-missing-dir", "args": [], "stdin": "{\"cwd\":\"gone\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "branch-cwd-is-file", "args": [], "stdin": "{\"cwd\":\"f\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"f": "x"}}
+{"name": "everything", "args": [], "stdin": "{\"model\":{\"display_name\":\"Sonnet\"},\"context_window\":{\"used_percentage\":99.5},\"cost\":{\"total_cost_usd\":12.345},\"thinking\":{\"enabled\":true},\"fast_mode\":true,\"workspace\":{\"current_dir\":\"/home/tester/w\",\"repo\":{\"owner\":\"o\",\"name\":\"n\"}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":{\"emailAddress\":\"me@x.io\"}}"}}
+{"name": "err-ctx-not-object", "args": [], "stdin": "{\"context_window\":5,\"model\":{\"display_name\":\"M\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "err-cost-array", "args": [], "stdin": "{\"cost\":[1],\"model\":{\"display_name\":\"M\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "err-model-string", "args": [], "stdin": "{\"model\":\"Opus\"}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "err-cwd-workspace-array", "args": [], "stdin": "{\"workspace\":[1],\"model\":{\"display_name\":\"M\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "err-thinking-not-object", "args": [], "stdin": "{\"thinking\":true,\"model\":{\"display_name\":\"M\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "err-repo-owner-array", "args": [], "stdin": "{\"workspace\":{\"repo\":{\"owner\":[1],\"name\":\"n\"}}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "ok-ctx-null", "args": [], "stdin": "{\"context_window\":null,\"model\":{\"display_name\":\"M\"}}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {}}
+{"name": "email-account-array", "args": [], "stdin": "{}", "env": {"HOME": "/home/tester", "CLAUDE_CONFIG_DIR": "cfg"}, "files": {"cfg/.claude.json": "{\"oauthAccount\":[1]} {\"oauthAccount\":{\"emailAddress\":\"z@z\"}}"}}

@@ -2,6 +2,13 @@
   "name": "statusline-installer",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "claude plugin test .",
+    "test:rust": "cargo test --manifest-path rust/app/Cargo.toml",
+    "build:binaries": "bash scripts/build-binaries.sh",
+    "record:port": "rust-anything app record . --inputs rust/app-cases/inputs.jsonl",
+    "check:port": "rust-anything app replay . --build bin/statusline-darwin"
+  },
   "dependencies": {
     "chalk": "^5.0.0"
   }

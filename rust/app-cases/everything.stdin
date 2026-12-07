@@ -1,0 +1,1 @@
+{"model":{"display_name":"Sonnet"},"context_window":{"used_percentage":99.5},"cost":{"total_cost_usd":12.345},"thinking":{"enabled":true},"fast_mode":true,"workspace":{"current_dir":"/home/tester/w","repo":{"owner":"o","name":"n"}}}

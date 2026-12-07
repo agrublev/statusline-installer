@@ -1,0 +1,7 @@
+bin.name = "statusline"
+args = []
+env.add.CLAUDE_CONFIG_DIR = ""
+env.add.HOME = "h"
+status.code = 0
+fs.sandbox = true
+fs.base = "email-from-home.in"

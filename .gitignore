@@ -1,2 +1,5 @@
 .DS_Store
 node_modules/
+rust/app-cases/replay-report.md
+rust/app-cases/drift-report.md
+.idea

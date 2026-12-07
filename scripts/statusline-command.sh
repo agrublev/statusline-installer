@@ -68,7 +68,8 @@ C_DIR=$'\033[2;34m'
 C_REPO=$'\033[2;90m'
 C_BRANCH=$'\033[2;33m'
 RESET=$'\033[0m'
-SEP="  "
+C_SEP=$'\033[31m'
+SEP=" ${C_SEP}❯${RESET} "
 
 # Collect only non-empty segments, so an absent field leaves no separator
 # or placeholder behind.

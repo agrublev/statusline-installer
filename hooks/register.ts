@@ -2,6 +2,7 @@ import type { Register } from 'claude-code'
 
 const COMMAND = 'statusline-install'
 const SCRIPT = 'statusline-command.sh'
+const BINARY = 'statusline'
 
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
@@ -41,6 +42,24 @@ const resolveDir = (arg: string, configDir = '', home = '') => {
   return full.replace(/\/+$/, '')
 }
 
+/** The file in bin/ built for this machine, from `uname -sm`; '' when none is. */
+const binaryFor = (uname: string) => {
+  const [os, arch] = uname.trim().split(/\s+/)
+
+  if (os === 'Darwin') return 'statusline-darwin'
+  if (os === 'Linux' && arch === 'x86_64') return 'statusline-linux-x86_64'
+  if (os === 'Linux' && (arch === 'aarch64' || arch === 'arm64')) {
+    return 'statusline-linux-aarch64'
+  }
+
+  return ''
+}
+
+/** True when `statusLine` already runs `path`, quoted or (as older installs wrote it) not. */
+const runsAlready = (statusLine: any, command: string, plain: string) =>
+  statusLine?.type === 'command' &&
+  (statusLine.command === command || statusLine.command === plain)
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -63,10 +82,68 @@ export const register: Register = on => {
       return { text: `Not installed: "${dir}" is not an absolute folder path.` }
     }
 
-    const scriptPath = `${dir}/${SCRIPT}`
     const settingsPath = `${dir}/settings.json`
     const notes: string[] = []
     let step = ''
+    let usesScript = false
+
+    /** Runs a command; a failure to start counts as a non-zero exit. */
+    const run = (argv: string[], stdin?: string) =>
+      $.process.run(argv, stdin === undefined ? undefined : { stdin }).catch(() => ({
+        exitCode: -1,
+        stdout: '',
+        stderr: '',
+      }))
+
+    /** Saves an existing `to` as `to`.bak first, and says so. */
+    const backUp = async (to: string, save: () => Promise<void>) => {
+      if (!(await $.fs.exists(to))) return
+      await save()
+      notes.push(`Old file saved to ${to}.bak`)
+    }
+
+    /** Installs the Rust binary; its settings command, or '' to use the script. */
+    const installBinary = async () => {
+      const uname = await run(['uname', '-sm'])
+      const name = binaryFor(uname.exitCode === 0 ? uname.stdout : '')
+      const from = `${$.plugin.root}/bin/${name}`
+
+      if (!name || !(await $.fs.exists(from))) return ''
+
+      const to = `${dir}/${BINARY}`
+      const isSame = (await run(['cmp', '-s', from, to])).exitCode === 0
+
+      if (!isSame) {
+        await backUp(to, () => $.fs.copy(to, `${to}.bak`))
+        await $.fs.copy(from, to)
+        notes.push(`Wrote ${to}`)
+      }
+      await run(['chmod', '755', to])
+      const ran = await run([to], '{}')
+
+      if (ran.exitCode !== 0 || !ran.stdout) {
+        notes.push(`Warning: ${to} did not run here; using the bash script instead.`)
+
+        return ''
+      }
+
+      return to
+    }
+
+    /** Installs the bash script, the fallback where no binary runs. */
+    const installScript = async () => {
+      const to = `${dir}/${SCRIPT}`
+      const script = String(await $.fs.read(`${$.plugin.root}/scripts/${SCRIPT}`))
+      const old = (await $.fs.exists(to)) ? String(await $.fs.read(to)) : null
+
+      if (old !== script) {
+        await backUp(to, () => $.fs.write(`${to}.bak`, old ?? ''))
+        await $.fs.write(to, script)
+        notes.push(`Wrote ${to}`)
+      }
+
+      return to
+    }
 
     try {
       // Read and check everything before the first write.
@@ -80,31 +157,15 @@ export const register: Register = on => {
         }
       }
 
-      const script = String(
-        await $.fs.read(`${$.plugin.root}/scripts/${SCRIPT}`),
-      )
-      const old = (await $.fs.exists(scriptPath))
-        ? String(await $.fs.read(scriptPath))
-        : null
+      const binary = await installBinary()
+      const target = binary || (await installScript())
+      usesScript = !binary
+      const command = usesScript ? `bash ${quote(target)}` : quote(target)
+      // Older installs wrote a plain path unquoted: that is the same setting.
+      const isPlain = /^[\w./-]+$/.test(target)
+      const plain = isPlain ? (usesScript ? `bash ${target}` : target) : command
 
-      if (old !== script) {
-        if (old !== null) {
-          await $.fs.write(`${scriptPath}.bak`, old)
-          notes.push(`Old script saved to ${scriptPath}.bak`)
-        }
-        await $.fs.write(scriptPath, script)
-        notes.push(`Wrote ${scriptPath}`)
-      }
-
-      const command = `bash ${quote(scriptPath)}`
-      const current = settings.statusLine?.command
-      // The shell installer wrote the path unquoted: that is the same setting.
-      const isSet =
-        settings.statusLine?.type === 'command' &&
-        (current === command ||
-          (/^[\w./-]+$/.test(scriptPath) && current === `bash ${scriptPath}`))
-
-      if (!isSet) {
+      if (!runsAlready(settings.statusLine, command, plain)) {
         step = settingsLine(settingsPath, command)
       }
     } catch (error) {
@@ -113,10 +174,7 @@ export const register: Register = on => {
       }
     }
 
-    const hasJq = await $.process.run(['jq', '--version']).then(
-      ran => ran.exitCode === 0,
-      () => false,
-    )
+    const hasJq = !usesScript || (await run(['jq', '--version'])).exitCode === 0
 
     if (!hasJq) {
       notes.push('Warning: jq is not installed. The status line needs it.')
