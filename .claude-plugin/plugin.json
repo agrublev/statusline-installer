@@ -1,5 +1,5 @@
 {
   "name": "statusline-installer",
-  "version": "0.3.0",
-  "description": "Installs a fast Rust status line (context, cost, model, email, effort, cwd, repo, branch) with /statusline-install"
+  "version": "0.4.0",
+  "description": "Installs a fast Rust status line you can lay out yourself (items, order, colors, separators) with /statusline-install and /statusline-preview"
 }

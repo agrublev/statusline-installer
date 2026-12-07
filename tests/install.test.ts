@@ -11,6 +11,7 @@ const SETTINGS = '/cfg/settings.json'
 const SCRIPT = '/cfg/statusline-command.sh'
 
 const BINARY = '/cfg/statusline'
+const LAYOUT = '/cfg/statusline.json'
 
 interface Machine {
   /** What `uname -sm` prints. */
@@ -59,6 +60,8 @@ const fake = (on: any, files: Record<string, string>, shipped?: Machine) => {
     if (cmd === 'cmp') {
       return answer(files[args[2]] === `BUILD ${args[1].split('/').pop()}` ? 0 : 1)
     }
+    if (cmd === BINARY && args[0] === '--starter') return answer(0, 'STARTER')
+    if (cmd === BINARY && args[0] === '--check-config') return answer(1, 'REPORT\n')
     if (cmd === BINARY) return answer(line ? 0 : 1, line)
 
     return answer(0)
@@ -115,6 +118,7 @@ test('a Mac gets the universal binary, run without bash', async ($, on) => {
   const ran = await $.command.run(RUN)
 
   expect(files[BINARY]).toBe('BUILD statusline-darwin')
+  expect(files[LAYOUT]).toBe('STARTER')
   expect(files[SCRIPT]).toBe(undefined)
   expect(ran.text?.includes(`--arg c ''\\''${BINARY}'\\'''`)).toBe(true)
   expect(ran.text?.includes('jq is not installed')).toBe(false)
@@ -140,11 +144,16 @@ test('an old binary is kept as .bak, an older script install moves over', async 
 
 test('an installed binary is left alone', async ($, on) => {
   const before = `{"statusLine":{"type":"command","command":"${BINARY}"}}`
-  const files = fake(on, { [SETTINGS]: before, [BINARY]: 'BUILD statusline-darwin' }, {})
+  const files = fake(
+    on,
+    { [SETTINGS]: before, [BINARY]: 'BUILD statusline-darwin', [LAYOUT]: 'MINE' },
+    {},
+  )
   const ran = await $.command.run(RUN)
 
   expect(ran.text).toBe('Already installed in /cfg. Nothing changed.')
-  expect(Object.keys(files).length).toBe(2)
+  expect(Object.keys(files).length).toBe(3)
+  expect(files[LAYOUT]).toBe('MINE')
 })
 
 test('a binary that does not run falls back to the script', async ($, on) => {
@@ -162,4 +171,27 @@ test('a machine with no build gets the script', async ($, on) => {
 
   expect(files[BINARY]).toBe(undefined)
   expect(files[SCRIPT]).toBe('NEW SCRIPT')
+})
+
+const PREVIEW = { ...RUN, command: 'statusline-preview' } as const
+
+test('the preview shows what the binary says about the layout', async ($, on) => {
+  fake(on, { [BINARY]: 'BUILD statusline-darwin' }, {})
+  const ran = await $.command.run(PREVIEW)
+
+  expect(ran.text).toBe('REPORT')
+})
+
+test('the preview asks for an install when there is no binary', async ($, on) => {
+  fake(on, {})
+  const ran = await $.command.run(PREVIEW)
+
+  expect(ran.text?.startsWith('No status line binary in /cfg. Run /statusline-install first.')).toBe(true)
+})
+
+test('the bash fallback gets no layout file', async ($, on) => {
+  const files = fake(on, {}, { machine: 'FreeBSD amd64' })
+  await $.command.run(RUN)
+
+  expect(files[LAYOUT]).toBe(undefined)
 })

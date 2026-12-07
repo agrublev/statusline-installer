@@ -66,7 +66,9 @@ for target in "${targets[@]}"; do
 done
 
 if command -v rust-anything >/dev/null && [ -x "$OUT/statusline-darwin" ] && [ "$(uname -s)" = Darwin ]; then
-  rust-anything app replay "$ROOT" --build "$OUT/statusline-darwin"
+  # The recordings are the default look: keep any statusline.json out of it.
+  STATUSLINE_CONFIG=/nonexistent/statusline.json \
+    rust-anything app replay "$ROOT" --build "$OUT/statusline-darwin"
 else
   echo "note: skipped the replay check (needs macOS and rust-anything)"
 fi

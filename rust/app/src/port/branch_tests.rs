@@ -93,21 +93,33 @@ fn linked_worktree_reads_its_own_head() {
 #[test]
 fn a_tag_with_the_same_name_is_left_to_git() {
     let tag = format!("{SHA}\n");
-    let fx = repo("tag", "ref: refs/heads/v1", &[("repo/.git/refs/tags/v1", &tag)]);
+    let fx = repo(
+        "tag",
+        "ref: refs/heads/v1",
+        &[("repo/.git/refs/tags/v1", &tag)],
+    );
     check(&fx.dir("repo"), "heads/v1", false);
 }
 
 #[test]
 fn a_packed_tag_with_the_same_name_is_left_to_git() {
     let packed = format!("# pack-refs with: peeled fully-peeled sorted \n{SHA} refs/tags/v2\n");
-    let fx = repo("packed", "ref: refs/heads/v2", &[("repo/.git/packed-refs", &packed)]);
+    let fx = repo(
+        "packed",
+        "ref: refs/heads/v2",
+        &[("repo/.git/packed-refs", &packed)],
+    );
     check(&fx.dir("repo"), "heads/v2", false);
 }
 
 #[test]
 fn a_root_level_ref_with_the_same_name_is_left_to_git() {
     let sha = format!("{SHA}\n");
-    let fx = repo("rootref", "ref: refs/heads/MY_HEAD", &[("repo/.git/MY_HEAD", &sha)]);
+    let fx = repo(
+        "rootref",
+        "ref: refs/heads/MY_HEAD",
+        &[("repo/.git/MY_HEAD", &sha)],
+    );
     check(&fx.dir("repo"), "heads/MY_HEAD", false);
 }
 

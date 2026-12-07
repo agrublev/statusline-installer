@@ -4,7 +4,8 @@ A Claude Code mod that installs a status line showing context, cost, model,
 account email, fast mode, effort, folder, repository and branch.
 
 The line is a small Rust program: about 5 ms a refresh, against about 50 ms
-for the bash script it replaces and 95 ms for `statusline.js`.
+for the bash script it replaces and 95 ms for `statusline.js`. You choose
+which items show, their order, colors and separators (see Customize).
 
 ## Install
 
@@ -34,6 +35,78 @@ you to run, in a terminal or at the Claude Code prompt after `! `. That line
 sets `statusLine` and keeps your other settings. Files that get replaced are
 first saved as `.bak`.
 
+## Customize
+
+The install also writes `statusline.json` beside the binary (never over one
+you have). Edit it to choose which items show, in what order, in what color,
+and what goes between them. The line picks up changes on its next refresh.
+Check your edits with:
+
+```
+/statusline-preview [config-dir]
+```
+
+It lists any mistakes, shows the line on sample values, and lists the items
+you are not showing yet. A file with mistakes still works: the bad entries
+are left out and a red `⚠ statusline.json` appears at the end of the line.
+Delete the file to go back to the default look.
+
+```json
+{
+  "separator": { "text": " ❯ ", "color": "green" },
+  "items": [
+    { "text": "🚀" },
+    { "show": "context", "before": "Ctx ", "after": "%", "color": "green" },
+    { "show": "model", "color": "cyan", "style": "bold" },
+    { "show": "branch", "color": "#ff8800" },
+    { "newline": true },
+    { "show": "folder", "color": "blue", "style": ["dim", "italic"] }
+  ],
+  "unused": [
+    { "show": "time", "color": "white" }
+  ]
+}
+```
+
+- `items` shows in order. An item with nothing to show is left out together
+  with its separator.
+- `unused` is never shown. It holds entries ready to move into `items`; the
+  starter file lists every item you are not using there.
+- `{ "newline": true }` starts a second row.
+- `{ "text": "..." }` shows fixed text.
+
+| Item | Shows | Default `before` / `after` |
+|------|-------|-------------|
+| `context` | context window used, `31` | `Ctx ` / `%` |
+| `cost` | session cost, `1.50` | `$` |
+| `model` | model name | |
+| `email` | account email | |
+| `fast` | `⚡FAST` in fast mode | |
+| `effort` | effort level, or thinking `on`/`off` | `Effort: ` |
+| `folder` | current folder, `~` for home | |
+| `folder_name` | last part of the current folder | |
+| `repo` | GitHub `owner/name` | |
+| `branch` | git branch | |
+| `lines` | lines added and removed, `+12 -3` | |
+| `duration` | session time, `12m 05s` | |
+| `time` | clock, `14:05` | |
+| `version` | Claude Code version | `v` |
+| `output_style` | output style name | |
+
+Keys an entry may have:
+
+| Key | Value |
+|-----|-------|
+| `before`, `after` | text around the value, inside its color |
+| `text` | shown instead of the value, as `{ "show": "fast", "text": "🚀" }` |
+| `color`, `background` | `black` `red` `green` `yellow` `blue` `magenta` `cyan` `white` `gray`, `bright_red` and the other `bright_` names (chalk's `greenBright` works too), a number `0`-`255`, or `"#rrggbb"` |
+| `style` | `bold` `dim` `italic` `underline` `blink` `inverse` `strikethrough`, or a list of them |
+
+`separator` takes `text`, `color`, `background` and `style`. Its color leaves
+out the spaces around it.
+
+Layouts need the binary. The bash fallback always shows the default look.
+
 ## Needs
 
 `git` for the branch in unusual repos. The bash fallback also needs `bash`
@@ -45,6 +118,7 @@ and `jq`.
 |------|------|
 | `scripts/statusline-command.sh` | The original. The Rust port prints exactly what it prints |
 | `rust/app/src/port/` | The Rust port |
+| `rust/app/src/port/layout.rs` | `statusline.json`: the items and the starter file |
 | `rust/app-cases/` | The script's recorded output on 142 inputs |
 | `bin/` | The builds the mod installs, committed |
 | `hooks/register.ts` | The `/statusline-install` command |

@@ -1,31 +1,36 @@
 //! The status line, as `scripts/statusline-command.sh` prints it, without bash, jq or
-//! (usually) git. Field quirks follow the script: see `fields`.
+//! (usually) git, laid out by `statusline.json` when there is one. Field quirks follow
+//! the script: see `fields`.
 
 mod branch;
+mod check;
 mod config;
 mod jq;
+mod layout;
+mod render;
+mod style;
+mod values;
 
 use std::io::{Read, Write};
 
 use serde_json::Value;
 
-const C_CTX: &str = "\x1b[2;32m";
-const C_COST: &str = "\x1b[2;31m";
-const C_MODEL: &str = "\x1b[2;36m";
-const C_EFFORT: &str = "\x1b[2;35m";
-const C_FAST: &str = "\x1b[1;93m";
-const C_EMAIL: &str = "\x1b[2;37m";
-const C_DIR: &str = "\x1b[2;34m";
-const C_REPO: &str = "\x1b[2;90m";
-const C_BRANCH: &str = "\x1b[2;33m";
-const RESET: &str = "\x1b[0m";
-const SEP: &str = " \x1b[31m❯\x1b[0m ";
-
 /// Reads Claude Code's JSON on stdin and prints the line (no trailing newline).
+/// `--check-config` and `--starter` print help for editing the layout instead.
 pub fn run() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("--check-config") => std::process::exit(check::run()),
+        Some("--starter") => {
+            print!("{}", layout::STARTER);
+            return;
+        }
+        _ => {}
+    }
     let mut input = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut input);
-    let line = render(&clean(&input));
+    let layout = render::load_layout();
+    let line = render::render(&layout, &values::Values::new(&clean(&input)), true);
     let mut out = std::io::stdout().lock();
     let _ = out.write_all(line.as_bytes());
     let _ = out.flush();
@@ -36,71 +41,15 @@ fn clean(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace('\0', "")
 }
 
-fn env(name: &str) -> String {
+pub(crate) fn env(name: &str) -> String {
     std::env::var_os(name)
         .map(|v| v.to_string_lossy().into_owned())
         .unwrap_or_default()
 }
 
-fn render(input: &str) -> String {
-    let fields = fields(input);
-    let field = |i: usize| fields.get(i).cloned().unwrap_or_default();
-    let model = Some(field(2))
-        .filter(|m| !m.is_empty())
-        .unwrap_or_else(|| "Claude".into());
-    let raw_cwd = field(4);
-    let home = env("HOME");
-    let branch = if !raw_cwd.is_empty() && std::path::Path::new(&raw_cwd).is_dir() {
-        branch::read(&raw_cwd)
-    } else {
-        String::new()
-    };
-
-    let mut parts = Vec::new();
-    if is_plain_number(&field(0)) {
-        parts.push(format!(
-            "{C_CTX}Ctx {:.0}%{RESET}",
-            printf_number(&field(0))
-        ));
-    }
-    if is_plain_number(&field(1)) {
-        parts.push(format!("{C_COST}${:.2}{RESET}", printf_number(&field(1))));
-    }
-    parts.push(format!("{C_MODEL}{model}{RESET}"));
-    let optional = [
-        (C_EMAIL, email()),
-        (
-            C_FAST,
-            if field(6).is_empty() {
-                String::new()
-            } else {
-                "⚡FAST".into()
-            },
-        ),
-        (
-            C_EFFORT,
-            if field(3).is_empty() {
-                String::new()
-            } else {
-                format!("Effort: {}", field(3))
-            },
-        ),
-        (C_DIR, shorten_home(&raw_cwd, &home)),
-        (C_REPO, field(5)),
-        (C_BRANCH, branch),
-    ];
-    parts.extend(
-        optional
-            .into_iter()
-            .filter(|(_, text)| !text.is_empty())
-            .map(|(color, text)| format!("{color}{text}{RESET}")),
-    );
-    parts.join(SEP)
-}
-
 /// The script's jq program, one field per line, read back line by line: a value
 /// with a newline in it shifts the later fields, exactly as in the script.
-fn fields(input: &str) -> Vec<String> {
+pub(crate) fn fields(input: &str) -> Vec<String> {
     let empty = Value::String(String::new());
     let mut text = String::new();
     for value in jq::values(input) {
@@ -152,17 +101,17 @@ fn row(v: &Value, empty: &Value) -> Result<[String; 7], jq::JqError> {
 }
 
 /// The script's `case` guard: non-empty, only digits and dots.
-fn is_plain_number(text: &str) -> bool {
+pub(crate) fn is_plain_number(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit() || b == b'.')
 }
 
 /// What bash 3.2's printf makes of the argument: the number, or 0 when it is not one.
-fn printf_number(text: &str) -> f64 {
+pub(crate) fn printf_number(text: &str) -> f64 {
     text.parse().unwrap_or(0.0)
 }
 
 /// `jq -r '.oauthAccount.emailAddress // empty'` on the config, as `$(...)` keeps it.
-fn email() -> String {
+pub(crate) fn email() -> String {
     let folder = Some(env("CLAUDE_CONFIG_DIR"))
         .filter(|dir| !dir.is_empty())
         .unwrap_or_else(|| env("HOME"));
@@ -188,7 +137,7 @@ fn email() -> String {
 }
 
 /// `~` for the home folder, as the script's `case` does (HOME taken literally).
-fn shorten_home(cwd: &str, home: &str) -> String {
+pub(crate) fn shorten_home(cwd: &str, home: &str) -> String {
     if cwd == home {
         return "~".into();
     }

@@ -1,6 +1,8 @@
 import type { Register } from 'claude-code'
 
 const COMMAND = 'statusline-install'
+const PREVIEW = 'statusline-preview'
+const LAYOUT = 'statusline.json'
 const SCRIPT = 'statusline-command.sh'
 const BINARY = 'statusline'
 
@@ -67,6 +69,11 @@ export const register: Register = on => {
       description: 'Install the status line into your Claude config folder',
       argumentHint: '[config-dir]',
     })
+    await $.command.register({
+      name: PREVIEW,
+      description: 'Check statusline.json and preview the status line it gives',
+      argumentHint: '[config-dir]',
+    })
 
     return next(e)
   })
@@ -126,8 +133,24 @@ export const register: Register = on => {
 
         return ''
       }
+      await writeStarter(to)
 
       return to
+    }
+
+    /** Writes the starter layout beside the binary, never over the person's own. */
+    const writeStarter = async (binary: string) => {
+      const layoutPath = `${dir}/${LAYOUT}`
+
+      if (await $.fs.exists(layoutPath)) return
+      const starter = await run([binary, '--starter'])
+
+      if (starter.exitCode !== 0 || !starter.stdout) return
+      await $.fs.write(layoutPath, starter.stdout)
+      notes.push(
+        `Wrote ${layoutPath}: edit it to choose the items, colors and separator,`,
+        `then run /${PREVIEW} to check it.`,
+      )
     }
 
     /** Installs the bash script, the fallback where no binary runs. */
@@ -197,5 +220,31 @@ export const register: Register = on => {
     return {
       text: [...notes, 'Start a new session if the line does not show.'].join('\n'),
     }
+  })
+
+  on('command.run', { command: PREVIEW }, async ($, e) => {
+    const dir = resolveDir(
+      e.args,
+      await $.env.get('CLAUDE_CONFIG_DIR'),
+      await $.env.get('HOME'),
+    )
+    const binary = `${dir}/${BINARY}`
+
+    if (!dir.startsWith('/') || !(await $.fs.exists(binary))) {
+      return {
+        text: [
+          `No status line binary in ${dir}. Run /${COMMAND} first.`,
+          'Layouts need the binary: the bash fallback keeps the default layout.',
+        ].join('\n'),
+      }
+    }
+
+    const ran = await $.process.run([binary, '--check-config']).catch(error => ({
+      exitCode: -1,
+      stdout: '',
+      stderr: String(error),
+    }))
+
+    return { text: [ran.stdout, ran.stderr].filter(Boolean).join('\n').trimEnd() }
   })
 }
