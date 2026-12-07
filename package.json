@@ -1,0 +1,8 @@
+{
+  "name": "statusline-installer",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "chalk": "^5.0.0"
+  }
+}
