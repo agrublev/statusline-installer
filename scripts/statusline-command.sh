@@ -58,15 +58,15 @@ if [ -n "$raw_cwd" ] && [ -d "$raw_cwd" ]; then
   branch=$(git -C "$raw_cwd" --no-optional-locks symbolic-ref --short -q HEAD 2>/dev/null)
 fi
 
-C_CTX=$'\033[2;32m'
-C_COST=$'\033[2;31m'
-C_MODEL=$'\033[2;36m'
-C_EFFORT=$'\033[2;35m'
+C_CTX=$'\033[32m'
+C_COST=$'\033[31m'
+C_MODEL=$'\033[36m'
+C_EFFORT=$'\033[35m'
 C_FAST=$'\033[1;93m'
-C_EMAIL=$'\033[2;37m'
-C_DIR=$'\033[2;34m'
-C_REPO=$'\033[2;90m'
-C_BRANCH=$'\033[2;33m'
+C_EMAIL=$'\033[37m'
+C_DIR=$'\033[34m'
+C_REPO=$'\033[90m'
+C_BRANCH=$'\033[33m'
 RESET=$'\033[0m'
 C_SEP=$'\033[31m'
 SEP=" ${C_SEP}❯${RESET} "

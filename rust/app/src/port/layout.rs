@@ -31,15 +31,15 @@ pub const ITEMS: &[(&str, &str, &str, &str)] = &[
 pub const STARTER: &str = r##"{
   "separator": { "text": " ❯ ", "color": "red" },
   "items": [
-    { "show": "context", "before": "Ctx ", "after": "%", "color": "green", "style": "dim" },
-    { "show": "cost", "before": "$", "color": "red", "style": "dim" },
-    { "show": "model", "color": "cyan", "style": "dim" },
-    { "show": "email", "color": "white", "style": "dim" },
+    { "show": "context", "before": "Ctx ", "after": "%", "color": "green" },
+    { "show": "cost", "before": "$", "color": "red" },
+    { "show": "model", "color": "cyan" },
+    { "show": "email", "color": "white" },
     { "show": "fast", "color": "bright_yellow", "style": "bold" },
-    { "show": "effort", "before": "Effort: ", "color": "magenta", "style": "dim" },
-    { "show": "folder", "color": "blue", "style": "dim" },
-    { "show": "repo", "color": "gray", "style": "dim" },
-    { "show": "branch", "color": "yellow", "style": "dim" }
+    { "show": "effort", "before": "Effort: ", "color": "magenta" },
+    { "show": "folder", "color": "blue" },
+    { "show": "repo", "color": "gray" },
+    { "show": "branch", "color": "yellow" }
   ],
   "unused": [
     { "show": "folder_name", "color": "blue" },

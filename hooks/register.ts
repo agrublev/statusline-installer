@@ -6,6 +6,7 @@ const LAYOUT = 'statusline.json'
 const SCRIPT = 'statusline-command.sh'
 const BINARY = 'statusline'
 const SETTER = 'statusline-settings.sh'
+const EDITOR = 'statusline-editor.html'
 
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
@@ -34,6 +35,32 @@ const settingsScript = (settingsPath: string, command: string) =>
     'echo "statusLine set in $f. Old file saved to $f.bak"',
     '',
   ].join('\n')
+
+/** JSON for inside a <script>: no `</script>` or line separator can end it early. */
+const scriptJson = (value: unknown) =>
+  JSON.stringify(value)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029')
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+
+/** The editor page: scripts/customizer.html with the person's layout and its path filled in. */
+const editorPage = (template: string, layoutText: string, layoutPath: string) => {
+  const layout = parseSettings(layoutText)
+  const fills: Record<string, string> = {
+    __STATUSLINE_JSON__: scriptJson(layout),
+    __STATUSLINE_PATH_JSON__: scriptJson(layoutPath),
+    __STATUSLINE_PATH_HTML__: escapeHtml(layoutPath),
+  }
+
+  return template.replace(/__STATUSLINE_\w+?__/g, key => fills[key] ?? key)
+}
+
+/** The line the person pastes into Claude Code to get the editor as an artifact. */
+const editorAsk = (editorPath: string) =>
+  `Publish ${editorPath} as an artifact`
 
 /** Parses settings.json text; null when it is not a JSON object. */
 const parseSettings = (text: string) => {
@@ -211,6 +238,26 @@ export const register: Register = on => {
       }
     }
 
+    const layoutPath = `${dir}/${LAYOUT}`
+    const editorPath = `${dir}/${EDITOR}`
+    const makesEditor = !usesScript && (await $.fs.exists(layoutPath))
+
+    if (makesEditor) {
+      try {
+        const template = String(await $.fs.read(`${$.plugin.root}/scripts/customizer.html`))
+        const layoutText = String(await $.fs.read(layoutPath))
+        await $.fs.write(editorPath, editorPage(template, layoutText, layoutPath))
+      } catch (error) {
+        notes.push(`Warning: the editor page was not made: ${String(error)}`)
+      }
+    }
+    const hasEditor = makesEditor && (await $.fs.exists(editorPath))
+    const editorNote = [
+      'To edit the status line in a page, paste this into Claude Code:',
+      '',
+      `\`${editorAsk(editorPath)}\``,
+    ]
+
     const hasJq = !usesScript || (await run(['jq', '--version'])).exitCode === 0
 
     if (!hasJq) {
@@ -227,12 +274,14 @@ export const register: Register = on => {
       )
     }
 
+    const editor = hasEditor ? ['', ...editorNote] : []
+
     if (notes.length === 0) {
-      return { text: `Already installed in ${dir}. Nothing changed.` }
+      return { text: [`Already installed in ${dir}. Nothing changed.`, ...editor].join('\n') }
     }
 
     return {
-      text: [...notes, 'Start a new session if the line does not show.'].join('\n'),
+      text: [...notes, 'Start a new session if the line does not show.', ...editor].join('\n'),
     }
   })
 

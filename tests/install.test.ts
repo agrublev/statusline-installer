@@ -13,6 +13,8 @@ const SCRIPT = '/cfg/statusline-command.sh'
 const BINARY = '/cfg/statusline'
 const SETTER = '/cfg/statusline-settings.sh'
 const LAYOUT = '/cfg/statusline.json'
+const EDITOR = '/cfg/statusline-editor.html'
+const TEMPLATE = 'const FILE=__STATUSLINE_JSON__; const PATH=__STATUSLINE_PATH_JSON__; <code>__STATUSLINE_PATH_HTML__</code>'
 
 interface Machine {
   /** What `uname -sm` prints. */
@@ -40,7 +42,11 @@ const fake = (on: any, files: Record<string, string>, shipped?: Machine) => {
     return { value: undefined }
   })
   on('fs.read', (_: unknown, e: { path: string }) => ({
-    value: e.path.includes('/scripts/') ? 'NEW SCRIPT' : files[e.path],
+    value: e.path.endsWith('/customizer.html')
+      ? TEMPLATE
+      : e.path.includes('/scripts/')
+        ? 'NEW SCRIPT'
+        : files[e.path],
   }))
   on('fs.write', (_: unknown, e: { path: string; text: string }) => {
     // As the engine does: a mod may not write a settings file.
@@ -153,8 +159,9 @@ test('an installed binary is left alone', async ($, on) => {
   )
   const ran = await $.command.run(RUN)
 
-  expect(ran.text).toBe('Already installed in /cfg. Nothing changed.')
-  expect(Object.keys(files).length).toBe(3)
+  expect(ran.text?.startsWith('Already installed in /cfg. Nothing changed.')).toBe(true)
+  expect(ran.text?.includes(`\`Publish ${EDITOR} as an artifact\``)).toBe(true)
+  expect(files[EDITOR]).toBe(`const FILE=null; const PATH="${LAYOUT}"; <code>${LAYOUT}</code>`)
   expect(files[LAYOUT]).toBe('MINE')
 })
 
@@ -191,9 +198,20 @@ test('the preview asks for an install when there is no binary', async ($, on) =>
   expect(ran.text?.startsWith('No status line binary in /cfg. Run /statusline-install first.')).toBe(true)
 })
 
-test('the bash fallback gets no layout file', async ($, on) => {
+test('the bash fallback gets no layout file and no editor', async ($, on) => {
   const files = fake(on, {}, { machine: 'FreeBSD amd64' })
-  await $.command.run(RUN)
+  const ran = await $.command.run(RUN)
 
   expect(files[LAYOUT]).toBe(undefined)
+  expect(files[EDITOR]).toBe(undefined)
+  expect(ran.text?.includes('Publish')).toBe(false)
+})
+
+test('the editor gets the layout, made safe for a script tag', async ($, on) => {
+  const layout = '{"items":[{"text":"</script>"}]}'
+  const files = fake(on, { [LAYOUT]: layout }, {})
+  const ran = await $.command.run(RUN)
+
+  expect(files[EDITOR]?.includes('{"items":[{"text":"\\u003c/script>"}]}')).toBe(true)
+  expect(ran.text?.includes(`\`Publish ${EDITOR} as an artifact\``)).toBe(true)
 })

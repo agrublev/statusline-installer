@@ -60,7 +60,7 @@ Delete the file to go back to the default look.
     { "show": "model", "color": "cyan", "style": "bold" },
     { "show": "branch", "color": "#ff8800" },
     { "newline": true },
-    { "show": "folder", "color": "blue", "style": ["dim", "italic"] }
+    { "show": "folder", "color": "blue", "style": "italic" }
   ],
   "unused": [
     { "show": "time", "color": "white" }
