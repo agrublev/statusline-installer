@@ -8,6 +8,9 @@ const BINARY = 'statusline'
 
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
+/** Quotes a shell word only when it holds characters the shell would read. */
+const word = (text: string) => (/^[\w./-]+$/.test(text) ? text : quote(text))
+
 /**
  * The shell line the person runs to set `statusLine`. Claude Code refuses a
  * mod's own write to a settings file, so the mod never makes that change.
@@ -15,10 +18,10 @@ const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
  */
 const settingsLine = (settingsPath: string, command: string) =>
   [
-    `f=${quote(settingsPath)};`,
+    `f=${word(settingsPath)};`,
     `[ -f "$f" ] || echo '{}' > "$f";`,
     'cp "$f" "$f.bak" &&',
-    `jq --arg c ${quote(command)} '.statusLine={type:"command",command:$c}' "$f.bak" > "$f.tmp" &&`,
+    `jq --arg c ${word(command)} '.statusLine={type:"command",command:$c}' "$f.bak" > "$f.tmp" &&`,
     'cat "$f.tmp" > "$f" && rm "$f.tmp"',
   ].join(' ')
 
@@ -57,10 +60,10 @@ const binaryFor = (uname: string) => {
   return ''
 }
 
-/** True when `statusLine` already runs `path`, quoted or (as older installs wrote it) not. */
-const runsAlready = (statusLine: any, command: string, plain: string) =>
+/** True when `statusLine` already runs the command, plain or (as older installs wrote it) quoted. */
+const runsAlready = (statusLine: any, command: string, quoted: string) =>
   statusLine?.type === 'command' &&
-  (statusLine.command === command || statusLine.command === plain)
+  (statusLine.command === command || statusLine.command === quoted)
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -183,12 +186,11 @@ export const register: Register = on => {
       const binary = await installBinary()
       const target = binary || (await installScript())
       usesScript = !binary
-      const command = usesScript ? `bash ${quote(target)}` : quote(target)
-      // Older installs wrote a plain path unquoted: that is the same setting.
-      const isPlain = /^[\w./-]+$/.test(target)
-      const plain = isPlain ? (usesScript ? `bash ${target}` : target) : command
+      const quoted = usesScript ? `bash ${quote(target)}` : quote(target)
+      // A plain path needs no quotes; older installs quoted it: same setting.
+      const command = usesScript ? `bash ${word(target)}` : word(target)
 
-      if (!runsAlready(settings.statusLine, command, plain)) {
+      if (!runsAlready(settings.statusLine, command, quoted)) {
         step = settingsLine(settingsPath, command)
       }
     } catch (error) {
@@ -205,10 +207,10 @@ export const register: Register = on => {
 
     if (step) {
       notes.push(
-        'One step left: a mod may not edit settings.json, so run this yourself',
-        '(in a terminal, or here after "! "):',
+        'One step left: a mod may not edit settings.json, so paste this',
+        'at the Claude Code prompt (drop the "! " to run it in a terminal):',
         '',
-        step,
+        `\`! ${step}\``,
         '',
       )
     }
