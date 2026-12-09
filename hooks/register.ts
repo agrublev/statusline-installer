@@ -5,6 +5,7 @@ const PREVIEW = 'statusline-preview'
 const LAYOUT = 'statusline.json'
 const SCRIPT = 'statusline-command.sh'
 const BINARY = 'statusline'
+const SETTER = 'statusline-settings.sh'
 
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
@@ -12,18 +13,27 @@ const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 const word = (text: string) => (/^[\w./-]+$/.test(text) ? text : quote(text))
 
 /**
- * The shell line the person runs to set `statusLine`. Claude Code refuses a
- * mod's own write to a settings file, so the mod never makes that change.
- * It backs the file up first and leaves it alone when jq fails.
+ * The script the person runs to set `statusLine`. Claude Code refuses a mod's
+ * own write to a settings file, so the mod writes this script instead and
+ * prints one short line to run it: a long pasted line can wrap and break.
+ * It backs the file up first and keeps it when jq fails or gives no object.
  */
-const settingsLine = (settingsPath: string, command: string) =>
+const settingsScript = (settingsPath: string, command: string) =>
   [
-    `f=${word(settingsPath)};`,
-    `[ -f "$f" ] || echo '{}' > "$f";`,
-    'cp "$f" "$f.bak" &&',
-    `jq --arg c ${word(command)} '.statusLine={type:"command",command:$c}' "$f.bak" > "$f.tmp" &&`,
-    'cat "$f.tmp" > "$f" && rm "$f.tmp"',
-  ].join(' ')
+    '#!/bin/sh',
+    '# Sets statusLine in settings.json. Written by /statusline-install.',
+    'set -e',
+    `f=${quote(settingsPath)}`,
+    `c=${quote(command)}`,
+    `[ -f "$f" ] || echo '{}' > "$f"`,
+    'cp "$f" "$f.bak"',
+    `jq --arg c "$c" '.statusLine={type:"command",command:$c}' "$f.bak" > "$f.tmp"`,
+    `jq -e 'type == "object"' "$f.tmp" > /dev/null`,
+    'cat "$f.tmp" > "$f"',
+    'rm "$f.tmp"',
+    'echo "statusLine set in $f. Old file saved to $f.bak"',
+    '',
+  ].join('\n')
 
 /** Parses settings.json text; null when it is not a JSON object. */
 const parseSettings = (text: string) => {
@@ -191,7 +201,9 @@ export const register: Register = on => {
       const command = usesScript ? `bash ${word(target)}` : word(target)
 
       if (!runsAlready(settings.statusLine, command, quoted)) {
-        step = settingsLine(settingsPath, command)
+        const setter = `${dir}/${SETTER}`
+        await $.fs.write(setter, settingsScript(settingsPath, command))
+        step = `sh ${word(setter)}`
       }
     } catch (error) {
       return {
@@ -207,7 +219,7 @@ export const register: Register = on => {
 
     if (step) {
       notes.push(
-        'One step left: a mod may not edit settings.json, so paste this',
+        'One step left: a mod may not edit settings.json, so run this',
         'at the Claude Code prompt (drop the "! " to run it in a terminal):',
         '',
         `\`! ${step}\``,

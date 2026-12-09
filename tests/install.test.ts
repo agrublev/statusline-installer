@@ -11,6 +11,7 @@ const SETTINGS = '/cfg/settings.json'
 const SCRIPT = '/cfg/statusline-command.sh'
 
 const BINARY = '/cfg/statusline'
+const SETTER = '/cfg/statusline-settings.sh'
 const LAYOUT = '/cfg/statusline.json'
 
 interface Machine {
@@ -76,7 +77,8 @@ test('a fresh folder gets the script and the line to run', async ($, on) => {
 
   expect(files[SCRIPT]).toBe('NEW SCRIPT')
   expect(files[SETTINGS]).toBe(undefined)
-  expect(ran.text?.includes(`\`! f=${SETTINGS};`)).toBe(true)
+  expect(ran.text?.includes(`\`! sh ${SETTER}\``)).toBe(true)
+  expect(files[SETTER]?.includes(`f='${SETTINGS}'`)).toBe(true)
 })
 
 test('settings are left to the person, an old script is kept', async ($, on) => {
@@ -120,7 +122,7 @@ test('a Mac gets the universal binary, run without bash', async ($, on) => {
   expect(files[BINARY]).toBe('BUILD statusline-darwin')
   expect(files[LAYOUT]).toBe('STARTER')
   expect(files[SCRIPT]).toBe(undefined)
-  expect(ran.text?.includes(`--arg c ${BINARY} '`)).toBe(true)
+  expect(files[SETTER]?.includes(`c='${BINARY}'`)).toBe(true)
   expect(ran.text?.includes('jq is not installed')).toBe(false)
 })
 
@@ -162,7 +164,7 @@ test('a binary that does not run falls back to the script', async ($, on) => {
 
   expect(files[SCRIPT]).toBe('NEW SCRIPT')
   expect(ran.text?.includes('did not run here')).toBe(true)
-  expect(ran.text?.includes(`--arg c 'bash ${SCRIPT}' `)).toBe(true)
+  expect(files[SETTER]?.includes(`c='bash ${SCRIPT}'`)).toBe(true)
 })
 
 test('a machine with no build gets the script', async ($, on) => {
