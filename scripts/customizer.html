@@ -169,6 +169,51 @@
             outline: 1px solid var(--acc);
             outline-offset: 1px;
         }
+        .seg[data-drag] {
+            cursor: grab;
+            touch-action: none;
+        }
+        .seg.dragging {
+            cursor: grabbing;
+        }
+        .seg.dragging {
+            opacity: 0.4;
+        }
+        .seg.dropL {
+            box-shadow: -3px 0 0 var(--acc);
+        }
+        .seg.dropR {
+            box-shadow: 3px 0 0 var(--acc);
+        }
+        .pop {
+            position: absolute;
+            z-index: 10;
+            width: min(540px, calc(100vw - 16px));
+            max-height: 70vh;
+            overflow: auto;
+            display: grid;
+            gap: 12px;
+            padding: 12px 16px 16px;
+            background: var(--bg);
+            color: var(--ink);
+            border: 1px solid var(--line);
+            border-top: 3px solid var(--acc);
+            border-radius: 12px;
+            box-shadow: 0 14px 36px #0005;
+        }
+        .pop[hidden] {
+            display: none;
+        }
+        .pophead {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .pophead small {
+            color: var(--mute);
+            font-size: 13px;
+        }
         @keyframes bl {
             50% {
                 opacity: 0;
@@ -472,8 +517,8 @@
         <div>
             <h2>Items, in order</h2>
             <p class="hint">
-                Click a row, or a piece of the line above, to edit it. Items with nothing to
-                show drop out with their separator.
+                Click a piece of the line above to edit it right there, or drag it to a new
+                place. Items with nothing to show drop out with their separator.
             </p>
             <ol class="list" id="list"></ol>
             <div class="add">
@@ -525,6 +570,8 @@
     </div>
 </main>
 
+<div class="pop" id="pop" role="dialog" aria-label="Edit this piece" hidden></div>
+
 <script>
 	{
 		const FILE=__STATUSLINE_JSON__||{};
@@ -546,7 +593,7 @@
 			const css=c=>{if(c==null||c==='')return null;if(typeof c==='number'||/^\d+$/.test(c)){const n=+c;return n>=0&&n<=255?x256(n):undefined}if(/^#[0-9a-f]{6}$/i.test(c))return c;const i=idx(c);return i==null?undefined:PAL[i]};
 			const toHex=c=>css(c)||'#d4d4d4';
 
-			let nid=1,sel=null,sep={},items=[],unused=[],extra={},hist=[],lastSnap=0;
+			let nid=1,sel=null,pop=null,dragId=null,sep={},items=[],unused=[],extra={},hist=[],lastSnap=0;
 			const S={context:'31',cost:'1.50',model:'Opus 5.5',email:'you@example.com',fast:true,effort:'high',folder:'~/projects/my-app',repo:'owner/my-app',branch:'main',lines:'+12 -3',duration:'12m 05s',version:'2.1.0',output_style:'default'};
 			const withId=e=>({...e,_id:nid++});
 			function load(o){
@@ -589,7 +636,7 @@
 			if(fg)s+='color:'+fg+';';if(bg)s+='background:'+bg+';';
 			if(st.includes('bold'))s+='font-weight:700;';if(st.includes('dim'))s+='opacity:.55;';if(st.includes('italic'))s+='font-style:italic;';
 			if(st.includes('underline'))dec.push('underline');if(st.includes('strikethrough'))dec.push('line-through');if(dec.length)s+='text-decoration:'+dec.join(' ')+';';
-			return '<span class="seg'+(st.includes('blink')?' blink':'')+(id==sel?' on':'')+'" data-id="'+esc(id)+'" style="'+s+'">'+esc(txt)+'</span>';
+			return '<span class="seg'+(st.includes('blink')?' blink':'')+(id==sel||id==pop?' on':'')+'"'+(id==='sep'?'':' data-drag')+' data-id="'+esc(id)+'" style="'+s+'">'+esc(txt)+'</span>';
 		}
 		function issues(){
 			const out=[],chk=(e,where)=>{
@@ -609,6 +656,7 @@
 			const w=issues();
 			$('warn').innerHTML=w.map(x=>'<li>⚠ '+esc(x)+'</li>').join('')+(w.length?'':'');
 			$('out').textContent=fmt();
+			placePop();
 			$('undo').disabled=!hist.length;
 			try{localStorage.setItem('sl-editor-v1',JSON.stringify(exp()))}catch(_){}
 		}
@@ -637,9 +685,31 @@
 				+'<button data-act="up" aria-label="Move up"'+(i?'':' disabled')+'>↑</button><button data-act="down" aria-label="Move down"'+(i<items.length-1?'':' disabled')+'>↓</button>'
 				+'<button data-act="hide">'+(kind(e)==='show'?'Hide':'Remove')+'</button></span></div><div class="det">'+(e._id===sel?fields(e):'')+'</div></li>'}).join('')||'<li class="empty" style="padding:12px 0">No items yet. Add one from the list below.</li>';
 			$('unused').innerHTML=unused.map(e=>'<button data-act="use" data-id="'+e._id+'">'+chip(e)+esc(title(e)[0])+'</button>').join('')||'<span class="empty">Every item is in the line.</span>';
+			renderPop();
 			$('sep').innerHTML='<div data-id="sep" style="display:grid;gap:12px"><label class="f"><span>Text, spaces included</span><input type="text" data-k="text" value="'+esc(sep.text??'')+'"></label>'+colorField(sep,'color','Color')+colorField(sep,'background','Background')+styleField(sep)+'</div>';
 			renderPv();
 		}
+		const sepFields=()=>'<label class="f"><span>Text, spaces included</span><input type="text" data-k="text" value="'+esc(sep.text??'')+'"></label>'+colorField(sep,'color','Color')+colorField(sep,'background','Background')+styleField(sep);
+		function popHtml(e){
+			const isSep=pop==='sep',[a,b]=isSep?['Separator','between items']:title(e),i=items.indexOf(e);
+			const acts=isSep?'':'<button data-act="up" aria-label="Move left"'+(i>0?'':' disabled')+'>←</button><button data-act="down" aria-label="Move right"'+(i<items.length-1?'':' disabled')+'>→</button><button data-act="hide">'+(kind(e)==='show'?'Hide':'Remove')+'</button>';
+			return '<div class="pophead"><div><b>'+esc(a)+'</b> <small>'+esc(b)+'</small></div><span class="acts">'+acts+'<button data-act="close" aria-label="Close">✕</button></span></div>'+(isSep?sepFields():fields(e));
+		}
+		function renderPop(){
+			const el=$('pop'),e=pop==null?null:find(pop);
+			if(!e){pop=null;el.hidden=true;el.innerHTML='';return}
+			el.dataset.id=pop;el.innerHTML=popHtml(e);el.hidden=false;
+		}
+		function placePop(){
+			const el=$('pop');if(el.hidden||pop==null)return;
+			const seg=document.querySelector('#pv .seg[data-id="'+pop+'"]'),r=(seg||$('pv')).getBoundingClientRect();
+			const right=window.scrollX+document.documentElement.clientWidth-el.offsetWidth-8;
+			el.style.top=(r.bottom+window.scrollY+10)+'px';
+			el.style.left=Math.max(window.scrollX+8,Math.min(r.left+window.scrollX,right))+'px';
+		}
+		function closePop(){if(pop==null)return;pop=null;renderList()}
+		window.addEventListener('resize',placePop);
+		$('pv').closest('.tbody').addEventListener('scroll',placePop);
 		function renderSamp(){
 			const f=['context','cost','model','email','effort','folder','repo','branch','lines','duration','version','output_style'];
 			$('samp').innerHTML=f.map(k=>'<label class="f"><span>'+k+'</span><input type="text" id="s-'+k+'" data-s="'+k+'" value="'+esc(S[k])+'"></label>').join('')+'<label class="chk"><input type="checkbox" id="s-fast" data-s="fast"'+(S.fast?' checked':'')+'>Fast mode on</label>'
@@ -649,15 +719,17 @@
 		function set(e,k,v){if(v===''||v===undefined)delete e[k];else e[k]=v}
 
 		document.addEventListener('click',ev=>{
+			if(pop!=null&&!ev.target.closest('#pop,.seg'))closePop();
 			const b=ev.target.closest('[data-act],.seg');if(!b)return;
-			if(b.classList.contains('seg')){const id=b.dataset.id;sel=id==='sep'?null:+id;renderList();if(id==='sep')$('sep').scrollIntoView({behavior:'smooth',block:'nearest'});else document.querySelector('.row.on')?.scrollIntoView({behavior:'smooth',block:'nearest'});return}
+			if(b.classList.contains('seg')){const id=b.dataset.id==='sep'?'sep':+b.dataset.id;pop=pop===id?null:id;renderList();return}
+			if(b.dataset.act==='close'){closePop();return}
 			const act=b.dataset.act,host=b.closest('[data-id]'),id=host?.dataset.id,e=id?find(id):null;
 			if(act==='toggle'){sel=sel===e._id?null:e._id;renderList();return}
 			if(act==='use'){change(()=>{const i=unused.indexOf(e);unused.splice(i,1);items.push(e);sel=e._id});return}
 			if(!e)return;const i=items.indexOf(e);
 			if(act==='up'&&i>0)change(()=>{items.splice(i,1);items.splice(i-1,0,e)});
 			if(act==='down'&&i<items.length-1)change(()=>{items.splice(i,1);items.splice(i+1,0,e)});
-			if(act==='hide')change(()=>{items.splice(i,1);if(kind(e)==='show'||e.text)unused.push(e);if(sel===e._id)sel=null});
+			if(act==='hide')change(()=>{items.splice(i,1);if(kind(e)==='show'||e.text)unused.push(e);if(sel===e._id)sel=null;if(pop===e._id)pop=null});
 			if(act==='pick')change(()=>set(e,b.dataset.k,b.dataset.v));
 			if(act==='style')change(()=>{const st=styles(e),v=b.dataset.v;const n=st.includes(v)?st.filter(x=>x!==v):[...st,v];set(e,'style',n.length?(n.length===1?n[0]:n):'')});
 		});
@@ -673,6 +745,29 @@
 				renderPv();
 				const row=host.closest('.row');if(row)row.querySelector('.chip').outerHTML=chip(e);
 			});
+			document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&pop!=null){ev.preventDefault();closePop()}});
+			const marks=()=>document.querySelectorAll('#pv .dropL,#pv .dropR').forEach(x=>x.classList.remove('dropL','dropR'));
+			// Drag with pointer events, so mouse, pen and touch all work.
+			let drag=null,eatClick=false;
+			const under=ev=>{const s=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('#pv .seg[data-drag]');return s&&+s.dataset.id!==dragId?s:null};
+			const side=(ev,s)=>{const r=s.getBoundingClientRect();return ev.clientX<r.left+r.width/2?'L':'R'};
+			$('pv').addEventListener('pointerdown',ev=>{
+				const s=ev.target.closest('.seg[data-drag]');if(!s||ev.button!==0)return;
+				drag={el:s,x:ev.clientX,y:ev.clientY,on:false};
+			});
+			document.addEventListener('pointermove',ev=>{
+				if(!drag)return;
+				if(!drag.on){if(Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<5)return;drag.on=true;dragId=+drag.el.dataset.id;drag.el.classList.add('dragging');pop=null;$('pop').hidden=true}
+				ev.preventDefault();marks();const s=under(ev);if(s)s.classList.add(side(ev,s)==='L'?'dropL':'dropR');
+			});
+			document.addEventListener('pointerup',ev=>{
+				if(!drag)return;const was=drag;drag=null;if(!was.on)return;
+				eatClick=true;setTimeout(()=>eatClick=false,0);
+				const s=under(ev),e=find(dragId),to=s&&find(+s.dataset.id),after=s&&side(ev,s)==='R';dragId=null;marks();
+				if(e&&to)change(()=>{items.splice(items.indexOf(e),1);items.splice(items.indexOf(to)+(after?1:0),0,e)});else renderPv();
+			});
+			document.addEventListener('pointercancel',()=>{if(!drag)return;drag=null;dragId=null;marks();renderPv()});
+			document.addEventListener('click',ev=>{if(eatClick){ev.stopImmediatePropagation();eatClick=false}},true);
 			document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'&&!ev.target.matches('input,textarea,select')){ev.preventDefault();undo()}});
 			function undo(){const s=hist.pop();if(!s)return;load(JSON.parse(s));sel=null;renderList()}
 			$('undo').onclick=undo;
