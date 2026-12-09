@@ -169,9 +169,14 @@
             outline: 1px solid var(--acc);
             outline-offset: 1px;
         }
+        #pv {
+            user-select: none;
+            -webkit-user-select: none;
+        }
         .seg[data-drag] {
             cursor: grab;
             touch-action: none;
+            -webkit-user-drag: none;
         }
         .seg.dragging {
             cursor: grabbing;
@@ -753,11 +758,13 @@
 			const side=(ev,s)=>{const r=s.getBoundingClientRect();return ev.clientX<r.left+r.width/2?'L':'R'};
 			$('pv').addEventListener('pointerdown',ev=>{
 				const s=ev.target.closest('.seg[data-drag]');if(!s||ev.button!==0)return;
+				// Stops text selection and the browser's own text drag, which would cancel this one.
+				ev.preventDefault();getSelection()?.removeAllRanges();
 				drag={el:s,x:ev.clientX,y:ev.clientY,on:false};
 			});
 			document.addEventListener('pointermove',ev=>{
 				if(!drag)return;
-				if(!drag.on){if(Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<5)return;drag.on=true;dragId=+drag.el.dataset.id;drag.el.classList.add('dragging');pop=null;$('pop').hidden=true}
+				if(!drag.on){if(Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<5)return;drag.on=true;dragId=+drag.el.dataset.id;try{$('pv').setPointerCapture(ev.pointerId)}catch(_){}drag.el.classList.add('dragging');pop=null;$('pop').hidden=true}
 				ev.preventDefault();marks();const s=under(ev);if(s)s.classList.add(side(ev,s)==='L'?'dropL':'dropR');
 			});
 			document.addEventListener('pointerup',ev=>{
@@ -766,6 +773,7 @@
 				const s=under(ev),e=find(dragId),to=s&&find(+s.dataset.id),after=s&&side(ev,s)==='R';dragId=null;marks();
 				if(e&&to)change(()=>{items.splice(items.indexOf(e),1);items.splice(items.indexOf(to)+(after?1:0),0,e)});else renderPv();
 			});
+			$('pv').addEventListener('dragstart',ev=>ev.preventDefault());
 			document.addEventListener('pointercancel',()=>{if(!drag)return;drag=null;dragId=null;marks();renderPv()});
 			document.addEventListener('click',ev=>{if(eatClick){ev.stopImmediatePropagation();eatClick=false}},true);
 			document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'&&!ev.target.matches('input,textarea,select')){ev.preventDefault();undo()}});

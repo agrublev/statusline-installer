@@ -1,5 +1,5 @@
 {
   "name": "statusline-installer",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Installs a fast Rust status line you can lay out yourself (items, order, colors, separators) with /statusline-install and /statusline-preview"
 }
