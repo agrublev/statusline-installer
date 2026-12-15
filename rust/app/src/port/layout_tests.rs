@@ -74,3 +74,26 @@ fn items_default_their_before_and_after() {
     };
     assert_eq!((before.as_str(), after.as_str()), ("Effort: ", ""));
 }
+
+#[test]
+fn an_extension_is_shown_like_an_item() {
+    let layout = parse(
+        r#"{"extensions":{"day":{"command":"date +%a"}},
+            "items":[{"show":"model"},{"show":"day","before":"on "}],"unused":[{"show":"day"}]}"#,
+    );
+    assert_eq!(layout.mistakes, Vec::<String>::new());
+    let Piece::Item { name, before, .. } = &layout.pieces[1] else {
+        panic!()
+    };
+    assert_eq!((name.as_str(), before.as_str()), ("day", "on "));
+    assert_eq!(layout.shown_extensions()[0].command, "date +%a");
+    assert!(!layout.unshown().contains(&"day"));
+}
+
+#[test]
+fn an_unknown_item_lists_the_extensions_too() {
+    let layout = parse(r#"{"extensions":{"day":{"command":"x"}},"items":[{"show":"dya"}]}"#);
+    assert!(layout.mistakes[0].ends_with("output_style, day)"));
+    assert_eq!(layout.unshown().last(), Some(&"day"));
+    assert!(layout.shown_extensions().is_empty());
+}

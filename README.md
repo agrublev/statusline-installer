@@ -105,6 +105,44 @@ Keys an entry may have:
 `separator` takes `text`, `color`, `background` and `style`. Its color leaves
 out the spaces around it.
 
+### Extensions: your own items
+
+Any command that prints one line can be an item, with no new build. Name it
+under `extensions`, then show it like any other item:
+
+```json
+{
+  "extensions": {
+    "cache": {
+      "command": "node \"$HOME/.claude/cache-tax-status/cache-tax.js\" --statusline",
+      "description": "cache-tax: cache time left and cold cost",
+      "sample": "cache 52m left · 122k · cold costs $0.98"
+    },
+    "day": { "command": "date +%a" }
+  },
+  "items": [
+    { "show": "model" },
+    { "newline": true },
+    { "show": "cache", "color": "green" }
+  ]
+}
+```
+
+- `command` runs with `sh -c`. It gets Claude Code's status line JSON on
+  stdin, the same JSON this line gets, and its first line of output is the value.
+- A command that fails, prints nothing or takes over 1.5 s is left out, with its
+  separator. Shown extensions run at the same time, so a refresh waits for the
+  slowest one. A command must end on its own: give network calls their own
+  timeout.
+- `description` and `sample` are optional. They are what
+  `/statusline-preview` and the editor show.
+- A name may use letters, digits, `_` and `-`, and may not be a built-in
+  item's name.
+- The `cache` example runs [cache-tax](https://github.com/karanb192/cache-tax)'s
+  status script. Install it as its README says.
+
+A layout file now runs commands, so only use layout files you trust.
+
 Layouts need the binary. The bash fallback always shows the default look.
 
 ## Needs

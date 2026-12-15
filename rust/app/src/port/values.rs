@@ -1,6 +1,7 @@
 //! The value of each item, worked out only when the layout shows it: the branch
 //! and the email read files, so an unused item costs nothing.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use serde_json::Value;
@@ -12,6 +13,8 @@ pub struct Values {
     fields: Vec<String>,
     /// The first JSON value of the input, for items the script never had.
     first: Value,
+    /// What each shown extension printed.
+    extensions: HashMap<String, String>,
 }
 
 impl Values {
@@ -20,7 +23,13 @@ impl Values {
         Self {
             fields: fields(input),
             first,
+            extensions: HashMap::new(),
         }
+    }
+
+    /// The same values, with what the shown extensions printed.
+    pub fn with_extensions(self, extensions: HashMap<String, String>) -> Self {
+        Self { extensions, ..self }
     }
 
     fn field(&self, i: usize) -> &str {
@@ -29,6 +38,9 @@ impl Values {
 
     /// The item's text, '' when there is nothing to show.
     pub fn get(&self, name: &str) -> String {
+        if let Some(value) = self.extensions.get(name) {
+            return value.clone();
+        }
         let cwd = self.field(4);
         match name {
             "context" => number(self.field(0), 0),

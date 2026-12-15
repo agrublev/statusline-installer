@@ -583,7 +583,7 @@
 		const PATH=__STATUSLINE_PATH_JSON__;
 		const sh=p=>"'"+p.replace(/'/g,"'\\''")+"'";
 			const DESC={context:'Context window used',cost:'Session cost',model:'Model name',email:'Account email',fast:'⚡FAST in fast mode',effort:'Effort level',folder:'Current folder',folder_name:'Last part of the folder',repo:'GitHub owner/name',branch:'Git branch',lines:'Lines added and removed',duration:'Session time',time:'Clock',version:'Claude Code version',output_style:'Output style name'};
-			const SHOWS=Object.keys(DESC);
+			let EXT={};const shows=()=>[...Object.keys(DESC),...Object.keys(EXT)];
 			const DEF={context:['Ctx ','%'],cost:['$',''],effort:['Effort: ',''],version:['v','']};
 			const STYLES=['bold','dim','italic','underline','blink','inverse','strikethrough'];
 			const NAMES=['black','red','green','yellow','blue','magenta','cyan','white','gray','bright_red','bright_green','bright_yellow','bright_blue','bright_magenta','bright_cyan','bright_white'];
@@ -606,7 +606,7 @@
 		sep={...(o.separator&&typeof o.separator==='object'?o.separator:{text:' | '}),_id:'sep'};
 		items=(Array.isArray(o.items)?o.items:[]).filter(e=>e&&typeof e==='object').map(withId);
 		unused=(Array.isArray(o.unused)?o.unused:[]).filter(e=>e&&typeof e==='object').map(withId);
-		extra={};for(const k in o)if(!['separator','items','unused'].includes(k))extra[k]=o[k];
+		extra={};for(const k in o)if(!['separator','items','unused'].includes(k))extra[k]=o[k];EXT=o.extensions&&typeof o.extensions==='object'&&!Array.isArray(o.extensions)?o.extensions:{};
 	}
 		function clean(e){
 			const o={};for(const k of KEYS){let v=e[k];if(v===undefined||v===''||v===null)continue;if(k==='style'&&Array.isArray(v)){if(!v.length)continue;if(v.length===1)v=v[0]}o[k]=v}
@@ -627,11 +627,11 @@
 			if(s==='fast')return S.fast?'⚡FAST':'';
 			if(s==='time'){const d=new Date();return h2(d.getHours())+':'+h2(d.getMinutes())}
 			if(s==='folder_name')return S.folder.split('/').filter(Boolean).pop()||S.folder;
-			return S[s]??'';
+			return S[s]??(EXT[s]?EXT[s].sample||'‹'+s+'›':'');
 		}
 		function content(e){
 			if(e.newline)return null;
-			if(e.show!==undefined){const v=SHOWS.includes(e.show)?val(e.show):'';if(v==='')return null;const d=DEF[e.show]||['',''];return (e.before??d[0])+(e.text||v)+(e.after??d[1])}
+			if(e.show!==undefined){const v=shows().includes(e.show)?val(e.show):'';if(v==='')return null;const d=DEF[e.show]||['',''];return (e.before??d[0])+(e.text||v)+(e.after??d[1])}
 			if(typeof e.text==='string'&&e.text!=='')return (e.before||'')+e.text+(e.after||'');
 			return null;
 		}
@@ -649,7 +649,7 @@
 				for(const s of styles(e))if(!STYLES.includes(s))out.push(where+': style “'+s+'” is not known');
 			};
 			chk(sep,'Separator');
-			items.forEach((e,i)=>{const w='Item '+(i+1)+(e.show?' ('+e.show+')':'');if(e.show!==undefined&&!SHOWS.includes(e.show))out.push(w+': “'+e.show+'” is not an item');if(!e.newline&&e.show===undefined&&!e.text)out.push(w+': needs show, text or newline');chk(e,w)});
+			items.forEach((e,i)=>{const w='Item '+(i+1)+(e.show?' ('+e.show+')':'');if(e.show!==undefined&&!shows().includes(e.show))out.push(w+': “'+e.show+'” is not an item');if(!e.newline&&e.show===undefined&&!e.text)out.push(w+': needs show, text or newline');chk(e,w)});
 			return out;
 		}
 		function renderPv(){
@@ -677,13 +677,13 @@
 		function fields(e){
 			const k=kind(e);if(k==='nl')return '<p class="empty">Starts a second row. Items after it go on the next line.</p>';
 			const d=k==='show'?DEF[e.show]||['','']:['',''];let h='';
-			if(k==='show')h+='<div class="two"><label class="f"><span>Item</span><select data-k="show">'+SHOWS.map(s=>'<option'+(s===e.show?' selected':'')+'>'+s+'</option>').join('')+(SHOWS.includes(e.show)?'':'<option selected>'+esc(e.show)+'</option>')+'</select></label><label class="f"><span>Replace value with</span><input type="text" data-k="text" value="'+esc(e.text??'')+'" placeholder="value"></label></div>';
+			if(k==='show')h+='<div class="two"><label class="f"><span>Item</span><select data-k="show">'+shows().map(s=>'<option'+(s===e.show?' selected':'')+'>'+esc(s)+'</option>').join('')+(shows().includes(e.show)?'':'<option selected>'+esc(e.show)+'</option>')+'</select></label><label class="f"><span>Replace value with</span><input type="text" data-k="text" value="'+esc(e.text??'')+'" placeholder="value"></label></div>';
 			else h+='<label class="f"><span>Text</span><input type="text" data-k="text" value="'+esc(e.text??'')+'"></label>';
 			h+='<div class="two"><label class="f"><span>Before</span><input type="text" data-k="before" value="'+esc(e.before??'')+'" placeholder="'+esc(d[0]||'none')+'"></label><label class="f"><span>After</span><input type="text" data-k="after" value="'+esc(e.after??'')+'" placeholder="'+esc(d[1]||'none')+'"></label></div>';
 			return h+colorField(e,'color','Color')+colorField(e,'background','Background')+styleField(e);
 		}
 		const chip=e=>{const k=kind(e),t=k==='nl'?'↵':content(e)??(k==='show'?(DEF[e.show]?.[0]||'')+e.show:e.text||'');return '<span class="chip" style="color:'+(css(e.color)||'#d4d4d4')+(e.background&&css(e.background)?';background:'+css(e.background):'')+'">'+esc(t)+'</span>'};
-		const title=e=>{const k=kind(e);return k==='nl'?['Row break','starts a second row']:k==='show'?[e.show,DESC[e.show]||'unknown item']:['Fixed text','always shown']};
+		const title=e=>{const k=kind(e);return k==='nl'?['Row break','starts a second row']:k==='show'?[e.show,DESC[e.show]||EXT[e.show]?.description||(EXT[e.show]?'extension':'unknown item')]:['Fixed text','always shown']};
 		function renderList(){
 			$('list').innerHTML=items.map((e,i)=>{const [a,b]=title(e);return '<li class="row'+(e._id===sel?' on':'')+'" data-id="'+e._id+'"><div class="sum">'+chip(e)
 				+'<button class="name" data-act="toggle" aria-expanded="'+(e._id===sel)+'"><b>'+esc(a)+'</b><small>'+esc(b)+'</small></button><span class="acts">'
@@ -716,8 +716,8 @@
 		window.addEventListener('resize',placePop);
 		$('pv').closest('.tbody').addEventListener('scroll',placePop);
 		function renderSamp(){
-			const f=['context','cost','model','email','effort','folder','repo','branch','lines','duration','version','output_style'];
-			$('samp').innerHTML=f.map(k=>'<label class="f"><span>'+k+'</span><input type="text" id="s-'+k+'" data-s="'+k+'" value="'+esc(S[k])+'"></label>').join('')+'<label class="chk"><input type="checkbox" id="s-fast" data-s="fast"'+(S.fast?' checked':'')+'>Fast mode on</label>'
+			const f=['context','cost','model','email','effort','folder','repo','branch','lines','duration','version','output_style',...Object.keys(EXT)];
+			$('samp').innerHTML=f.map(k=>'<label class="f"><span>'+esc(k)+'</span><input type="text" id="s-'+esc(k)+'" data-s="'+esc(k)+'" value="'+esc(S[k]??EXT[k]?.sample??'')+'"></label>').join('')+'<label class="chk"><input type="checkbox" id="s-fast" data-s="fast"'+(S.fast?' checked':'')+'>Fast mode on</label>'
 		}
 		function snap(){hist.push(JSON.stringify(exp()));if(hist.length>200)hist.shift();lastSnap=Date.now()}
 		function change(fn,re=true){snap();fn();re?renderList():renderPv()}
@@ -790,8 +790,8 @@
 			}
 			$('cpJson').onclick=()=>copy(fmt(),'JSON');
 			$('cpSh').onclick=()=>copy("cat > "+sh(PATH)+" <<'EOF'\n"+fmt()+"EOF",'Shell command');
-			$('load').onclick=()=>{try{const o=JSON.parse($('imp').value);snap();load(o);sel=null;renderList();say('impMsg','Loaded.')}catch(err){say('impMsg','That is not valid JSON: '+err.message)}};
-			let saved=null;try{saved=JSON.parse(localStorage.getItem('sl-editor-v1'))}catch(_){}
+			$('load').onclick=()=>{try{const o=JSON.parse($('imp').value);snap();load(o);sel=null;renderSamp();renderList();say('impMsg','Loaded.')}catch(err){say('impMsg','That is not valid JSON: '+err.message)}};
+			let saved=null;try{saved=JSON.parse(localStorage.getItem('sl-editor-v1'))}catch(_){}if(saved&&typeof saved==='object'&&FILE.extensions){const o=saved.extensions;saved={...saved,extensions:{...(o&&typeof o==='object'&&!Array.isArray(o)?o:{}),...FILE.extensions}}}
 			load(saved||FILE);renderSamp();renderList();
 			const tick=setInterval(renderPv,30000);
 		}

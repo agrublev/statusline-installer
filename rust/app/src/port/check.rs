@@ -1,6 +1,7 @@
 //! `statusline --check-config`: says whether `statusline.json` has mistakes, shows
 //! the line it gives on sample values, and lists the items it does not show yet.
 
+use super::extension;
 use super::layout::{ITEMS, Layout};
 use super::render::{config_path, load_layout, render};
 use super::values::Values;
@@ -11,7 +12,13 @@ fn sample_input() -> String {
         .map(|dir| dir.display().to_string())
         .unwrap_or_default();
     serde_json::json!({
-        "model": { "display_name": "Opus" },
+        "model": { "display_name": "Opus", "id": "claude-opus-5-5" },
+        "prompt_cache": {
+            "warm": true,
+            "ttl": "1h",
+            "expires_at": now() + 52 * 60,
+            "recache_tokens_if_cold": 122_000
+        },
         "context_window": { "used_percentage": 31 },
         "cost": {
             "total_cost_usd": 1.5,
@@ -27,6 +34,42 @@ fn sample_input() -> String {
         "output_style": { "name": "default" }
     })
     .to_string()
+}
+
+/// The sample values, with the shown extensions run on them; an extension that
+/// shows nothing there shows its `sample`.
+fn preview_values(layout: &Layout) -> Values {
+    let input = sample_input();
+    let ran = extension::run_all(&layout.shown_extensions(), &input, extension::TIMEOUT);
+    let added = layout
+        .shown_extensions()
+        .into_iter()
+        .map(|e| {
+            let value = ran.get(&e.name).cloned().unwrap_or_default();
+            let value = if value.is_empty() {
+                e.sample.clone()
+            } else {
+                value
+            };
+            (e.name.clone(), value)
+        })
+        .collect();
+    Values::new(&input).with_extensions(added)
+}
+
+fn describe(extension: &extension::Extension) -> &str {
+    if extension.description.is_empty() {
+        "extension"
+    } else {
+        &extension.description
+    }
+}
+
+/// Seconds since 1970, for the sample cache timer.
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
 }
 
 /// Prints the report; the exit code is 1 when the file has mistakes.
@@ -61,7 +104,7 @@ fn report(layout: &Layout, path: Option<String>) -> String {
             mistakes: Vec::new(),
             ..layout.clone()
         },
-        &Values::new(&sample_input()),
+        &preview_values(layout),
         false,
     );
     out.extend(preview.lines().map(|line| format!("  {line}")));
@@ -75,6 +118,13 @@ fn report(layout: &Layout, path: Option<String>) -> String {
                 .filter(|(name, ..)| unshown.contains(name))
                 .map(|(name, _, _, what)| format!("  {name:<13} {what}")),
         );
+        out.extend(
+            layout
+                .extensions
+                .iter()
+                .filter(|e| unshown.contains(&e.name.as_str()))
+                .map(|e| format!("  {:<13} {}", e.name, describe(e))),
+        );
     }
     out.push(String::new());
     out.push(
@@ -82,5 +132,9 @@ fn report(layout: &Layout, path: Option<String>) -> String {
             .into(),
     );
     out.push("Optional keys: before, after, text, color, background, style.".into());
+    out.push(
+        "Add your own: \"extensions\": { \"name\": { \"command\": \"...\" } }, then { \"show\": \"name\" }."
+            .into(),
+    );
     out.join("\n")
 }

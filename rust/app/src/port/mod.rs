@@ -5,6 +5,7 @@
 mod branch;
 mod check;
 mod config;
+mod extension;
 mod jq;
 mod layout;
 mod render;
@@ -29,8 +30,12 @@ pub fn run() {
     }
     let mut input = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut input);
+    let input = clean(&input);
     let layout = render::load_layout();
-    let line = render::render(&layout, &values::Values::new(&clean(&input)), true);
+    let shown = layout.shown_extensions();
+    let added = extension::run_all(&shown, &input, extension::TIMEOUT);
+    let values = values::Values::new(&input).with_extensions(added);
+    let line = render::render(&layout, &values, true);
     let mut out = std::io::stdout().lock();
     let _ = out.write_all(line.as_bytes());
     let _ = out.flush();

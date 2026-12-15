@@ -1,9 +1,11 @@
 //! `statusline.json`: which items show, in what order, how each looks, and what
 //! separates them. With no file the default layout applies, which prints exactly
-//! what `scripts/statusline-command.sh` prints.
+//! what `scripts/statusline-command.sh` prints. `extensions` adds items that are
+//! shell commands (see `extension`).
 
 use serde_json::{Map, Value};
 
+use super::extension::{self, Extension};
 use super::style::Paint;
 
 /// Every item a layout may show, with its default text around the value.
@@ -76,6 +78,8 @@ pub struct Layout {
     pub separator: String,
     pub separator_paint: Paint,
     pub pieces: Vec<Piece>,
+    /// Items the file adds as shell commands.
+    pub extensions: Vec<Extension>,
     /// Mistakes found while reading, each naming where it is.
     pub mistakes: Vec<String>,
 }
@@ -88,18 +92,28 @@ impl Layout {
         layout
     }
 
-    /// The item names `items` does not show.
-    pub fn unshown(&self) -> Vec<&'static str> {
+    /// The item names, built-in then extensions, that `items` does not show.
+    pub fn unshown(&self) -> Vec<&str> {
         ITEMS
             .iter()
             .map(|(name, ..)| *name)
-            .filter(|name| {
-                !self
-                    .pieces
-                    .iter()
-                    .any(|p| matches!(p, Piece::Item { name: n, .. } if n == name))
-            })
+            .chain(self.extensions.iter().map(|e| e.name.as_str()))
+            .filter(|name| !self.shows(name))
             .collect()
+    }
+
+    /// The extensions `items` shows, the ones to run.
+    pub fn shown_extensions(&self) -> Vec<&Extension> {
+        self.extensions
+            .iter()
+            .filter(|e| self.shows(&e.name))
+            .collect()
+    }
+
+    fn shows(&self, name: &str) -> bool {
+        self.pieces
+            .iter()
+            .any(|p| matches!(p, Piece::Item { name: n, .. } if n == name))
     }
 }
 
@@ -112,16 +126,20 @@ pub fn parse(text: &str) -> Layout {
         Err(err) => return with_mistake(&format!("not valid JSON: {err}")),
     };
     let mut mistakes = Vec::new();
-    unknown_keys(&root, &["separator", "items", "unused"], "", &mut mistakes);
+    let keys = ["separator", "items", "unused", "extensions"];
+    unknown_keys(&root, &keys, "", &mut mistakes);
     let (separator, separator_paint) = read_separator(root.get("separator"), &mut mistakes);
-    let pieces = read_pieces(root.get("items"), "items", &mut mistakes);
+    let extensions = extension::read(root.get("extensions"), &mut mistakes);
+    let names: Vec<&str> = extensions.iter().map(|e| e.name.as_str()).collect();
+    let pieces = read_pieces(root.get("items"), "items", &names, &mut mistakes);
     if let Some(unused) = root.get("unused") {
-        read_pieces(Some(unused), "unused", &mut mistakes); // Checked, never shown.
+        read_pieces(Some(unused), "unused", &names, &mut mistakes); // Checked, never shown.
     }
     Layout {
         separator,
         separator_paint,
         pieces,
+        extensions,
         mistakes,
     }
 }
@@ -155,7 +173,12 @@ fn read_separator(value: Option<&Value>, mistakes: &mut Vec<String>) -> (String,
     (text, paint)
 }
 
-fn read_pieces(value: Option<&Value>, key: &str, mistakes: &mut Vec<String>) -> Vec<Piece> {
+fn read_pieces(
+    value: Option<&Value>,
+    key: &str,
+    extensions: &[&str],
+    mistakes: &mut Vec<String>,
+) -> Vec<Piece> {
     let Some(value) = value else {
         return Vec::new();
     };
@@ -167,7 +190,7 @@ fn read_pieces(value: Option<&Value>, key: &str, mistakes: &mut Vec<String>) -> 
         .iter()
         .enumerate()
         .filter_map(
-            |(i, entry)| match read_piece(entry, &format!("{key}[{i}].")) {
+            |(i, entry)| match read_piece(entry, &format!("{key}[{i}]."), extensions) {
                 Ok((piece, found)) => {
                     mistakes.extend(found);
                     Some(piece)
@@ -182,7 +205,11 @@ fn read_pieces(value: Option<&Value>, key: &str, mistakes: &mut Vec<String>) -> 
 }
 
 /// One entry, or the mistake that leaves it out; lesser mistakes come with it.
-fn read_piece(entry: &Value, at: &str) -> Result<(Piece, Vec<String>), String> {
+fn read_piece(
+    entry: &Value,
+    at: &str,
+    extensions: &[&str],
+) -> Result<(Piece, Vec<String>), String> {
     let Some(map) = entry.as_object() else {
         return Err(format!(
             "{at} use {{ \"show\": \"...\" }}, {{ \"text\": \"...\" }} or {{ \"newline\": true }}"
@@ -195,13 +222,18 @@ fn read_piece(entry: &Value, at: &str) -> Result<(Piece, Vec<String>), String> {
     }
     let paint = Paint::read(map).map_err(|err| format!("{at}{err}"))?;
     if let Some(name) = map.get("show") {
-        let known = ITEMS.iter().find(|(item, ..)| Some(*item) == name.as_str());
-        let Some((name, before, after, _)) = known else {
-            let names: Vec<&str> = ITEMS.iter().map(|(item, ..)| *item).collect();
-            return Err(format!(
-                "{at}show: unknown item {name} (use {})",
-                names.join(", ")
-            ));
+        let built_in = ITEMS.iter().find(|(item, ..)| Some(*item) == name.as_str());
+        let added = extensions.iter().find(|item| Some(**item) == name.as_str());
+        let (name, before, after) = match (built_in, added) {
+            (Some((item, before, after, _)), _) => (*item, *before, *after),
+            (None, Some(item)) => (*item, "", ""),
+            (None, None) => {
+                let names: Vec<&str> = ITEMS.iter().map(|(item, ..)| *item).collect();
+                return Err(format!(
+                    "{at}show: unknown item {name} (use {})",
+                    [names.as_slice(), extensions].concat().join(", ")
+                ));
+            }
         };
         unknown_keys(
             map,
@@ -241,7 +273,7 @@ fn read_piece(entry: &Value, at: &str) -> Result<(Piece, Vec<String>), String> {
     ))
 }
 
-fn string(
+pub(super) fn string(
     map: &Map<String, Value>,
     key: &str,
     at: &str,
@@ -256,7 +288,12 @@ fn string(
     }
 }
 
-fn unknown_keys(map: &Map<String, Value>, known: &[&str], at: &str, mistakes: &mut Vec<String>) {
+pub(super) fn unknown_keys(
+    map: &Map<String, Value>,
+    known: &[&str],
+    at: &str,
+    mistakes: &mut Vec<String>,
+) {
     for key in map.keys().filter(|key| !known.contains(&key.as_str())) {
         mistakes.push(format!("{at}{key}: unknown key (use {})", known.join(", ")));
     }
