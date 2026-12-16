@@ -110,6 +110,17 @@ test('a fresh folder gets the script and the line to run', async ($, on) => {
   expect(files[SETTER]?.includes(`f='${SETTINGS}'`)).toBe(true)
 })
 
+test('the settings script installs jq before it uses it', async ($, on) => {
+  const files = fake(on, {})
+  await $.command.run(RUN)
+  const setter = files[SETTER] ?? ''
+
+  expect(setter.includes('if ! has jq; then')).toBe(true)
+  expect(setter.includes('apt-get install -y jq')).toBe(true)
+  expect(setter.includes('brew install jq')).toBe(true)
+  expect(setter.indexOf('has jq')).toBeLessThan(setter.indexOf('jq --arg'))
+})
+
 test('settings are left to the person, an old script is kept', async ($, on) => {
   const before = '{"theme":"auto","statusLine":{"type":"command","command":"x"}}'
   const files = fake(on, { [SETTINGS]: before, [SCRIPT]: 'OLD' })

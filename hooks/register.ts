@@ -13,17 +13,52 @@ const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 /** Quotes a shell word only when it holds characters the shell would read. */
 const word = (text: string) => (/^[\w./-]+$/.test(text) ? text : quote(text))
 
+/** Package managers tried in order to install jq; `$s` is sudo, or '' as root or without sudo. */
+const JQ_INSTALLERS = [
+  ['brew', 'brew install jq'],
+  ['apt-get', '$s apt-get update && $s apt-get install -y jq'],
+  ['dnf', '$s dnf install -y jq'],
+  ['yum', '$s yum install -y jq'],
+  ['pacman', '$s pacman -Sy --noconfirm jq'],
+  ['apk', '$s apk add jq'],
+  ['zypper', '$s zypper install -y jq'],
+  ['winget', 'winget install -e --id jqlang.jq'],
+  ['scoop', 'scoop install jq'],
+  ['choco', 'choco install -y jq'],
+]
+
+/** Shell lines that install jq when it is missing, and stop with a clear message when that fails. */
+const jqInstallLines = () => [
+  'has() { command -v "$1" > /dev/null 2>&1; }',
+  'if ! has jq; then',
+  '  echo "jq is not installed. Installing it..."',
+  `  s=''`,
+  '  [ "$(id -u)" = 0 ] || ! has sudo || s=sudo',
+  ...JQ_INSTALLERS.map(
+    ([tool, install], i) => `  ${i ? 'elif' : 'if'} has ${tool}; then { ${install}; } || true`,
+  ),
+  '  fi',
+  '  if ! has jq; then',
+  `    echo 'Could not install jq. Install it (https://jqlang.org/download/),' >&2`,
+  `    echo 'or open a new terminal if it was just installed, then run this again.' >&2`,
+  '    exit 1',
+  '  fi',
+  'fi',
+]
+
 /**
  * The script the person runs to set `statusLine`. Claude Code refuses a mod's
  * own write to a settings file, so the mod writes this script instead and
  * prints one short line to run it: a long pasted line can wrap and break.
- * It backs the file up first and keeps it when jq fails or gives no object.
+ * It installs jq when missing, backs the file up first, and keeps it when jq
+ * fails or gives no object.
  */
 const settingsScript = (settingsPath: string, command: string) =>
   [
     '#!/bin/sh',
     '# Sets statusLine in settings.json. Written by /statusline-install.',
     'set -e',
+    ...jqInstallLines(),
     `f=${quote(settingsPath)}`,
     `c=${quote(command)}`,
     `[ -f "$f" ] || echo '{}' > "$f"`,
