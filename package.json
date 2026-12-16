@@ -1,5 +1,6 @@
 {
   "name": "statusline-installer",
+  "version": "2.5.6",
   "private": true,
   "type": "module",
   "scripts": {
