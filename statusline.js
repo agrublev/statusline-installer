@@ -19,6 +19,8 @@ chalk.level = 1; // Output is piped to Claude Code, so turn colour on by hand.
 //   d.height  terminal rows, a number (24 when unknown)
 //   d.mode    permission mode, "bypassPermissions", "plan", "default", ...
 //             (needs the mode-file mod)
+//   d.cache   cache-tax's line, "cache 52m left · 122k · cold costs $0.98"
+//             (needs ~/.claude/cache-tax-status/cache-tax.js)
 //
 // 1. Style each piece: `value && chalk.style(`text ${value}`)`.
 //    The `value &&` hides the piece when the value is empty.
@@ -35,6 +37,7 @@ const template = (d) => {
     const dir = d.dir && `${d.dir}`;
     const repo = d.repo && `${d.repo}`;
     const branch = d.branch && `${d.branch}`;
+    const cache = d.cache && (/COLD|LAPSED/.test(d.cache) ? chalk.red(d.cache) : chalk.green(d.cache));
     let contentLength =
         ctx.length +
         cost.length +
@@ -53,6 +56,7 @@ const template = (d) => {
     return [
         `🚀 ${fast ? "⚡ ★ ⚡" : ""}${chalk.magenta(ctx)} ${sep} ${chalk.magentaBright(cost)}  ${sep} ${chalk.yellowBright(branch)} ${chalk.white.bgMagenta.bold(`≈ ${model} ≈`)}  ${effort === "high" ? chalk.bold.red(`⚠ ${effort}`) : chalk.green(`✔ ${effort}`)}  ${chalk.underline(email)}`,
         `${chalk.blue(dir)} ${sep} ${chalk.white.bold.underline.bgBlack(repo)}`,
+        cache,
     ];
 };
 // ─── End of template ────────────────────────────────────────────────────────
@@ -185,6 +189,23 @@ const readMode = (sessionId) => {
     }
 };
 
+const CACHE_TAX = `${process.env.HOME}/.claude/cache-tax-status/cache-tax.js`;
+
+/** cache-tax's one line for this session, or '' when it is not installed or fails. */
+const readCacheTax = (input) => {
+    if (!fs.existsSync(CACHE_TAX)) return "";
+    try {
+        return execFileSync(process.execPath, [CACHE_TAX, "--statusline"], {
+            input,
+            encoding: "utf8",
+            timeout: 2000,
+            stdio: ["pipe", "pipe", "ignore"],
+        }).trim();
+    } catch {
+        return ""; // Crashed or too slow: the row is left out.
+    }
+};
+
 /** Turns Claude Code's JSON into the plain values the template reads. */
 const readValues = (data) => {
     const cwd = data.workspace?.current_dir || data.cwd || "";
@@ -212,7 +233,8 @@ let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => (input += chunk));
 process.stdin.on("end", () => {
-    let dos = template(readValues(parseJson(input)));
-    console.log(dos[0]);
-    console.log(dos[1]);
+    const values = { ...readValues(parseJson(input)), cache: readCacheTax(input) };
+    for (const row of template(values)) {
+        if (row) console.log(row);
+    }
 });
