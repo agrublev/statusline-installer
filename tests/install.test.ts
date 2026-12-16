@@ -16,6 +16,25 @@ const LAYOUT = '/cfg/statusline.json'
 const EDITOR = '/cfg/statusline-editor.html'
 const TEMPLATE = 'const FILE=__STATUSLINE_JSON__; const PATH=__STATUSLINE_PATH_JSON__; <code>__STATUSLINE_PATH_HTML__</code>'
 
+/** Where the engine runs: its platform and variables. An unset one reads as undefined. */
+interface Host {
+  platform: string
+  env: Record<string, string>
+}
+
+const UNIX: Host = { platform: 'macos', env: { CLAUDE_CONFIG_DIR: '/cfg', HOME: '/home/me' } }
+/** Windows outside Git Bash: no HOME, the home folder is in USERPROFILE. */
+const WINDOWS: Host = { platform: 'windows', env: { USERPROFILE: 'C:\\Users\\me' } }
+const WIN = 'C:/Users/me/.claude'
+
+/**
+ * The file written at a Windows path. These tests run on a Mac or Linux
+ * engine, which reads `C:/x` as a folder under the working directory, so the
+ * fake's disk holds it under a longer name that ends with the path.
+ */
+const windowsFile = (files: Record<string, string>, path: string) =>
+  files[Object.keys(files).find(name => name.endsWith(`/${path}`)) ?? '']
+
 interface Machine {
   /** What `uname -sm` prints. */
   machine?: string
@@ -28,11 +47,15 @@ const isShipped = (path: string) => /\/bin\/statusline-[\w-]+$/.test(path)
 
 // Stands for the engine: an in-memory disk and an environment. Without
 // `shipped`, uname prints nothing, so no binary is found.
-const fake = (on: any, files: Record<string, string>, shipped?: Machine) => {
+const fake = (
+  on: any,
+  files: Record<string, string>,
+  shipped?: Machine,
+  host: Host = UNIX,
+) => {
   const { machine = 'Darwin arm64', line = 'a status line' } = shipped ?? {}
-  on('env.get', (_: unknown, e: { name: string }) => ({
-    value: e.name === 'CLAUDE_CONFIG_DIR' ? '/cfg' : '/home/me',
-  }))
+  on('session.info', () => ({ value: { platform: host.platform } }))
+  on('env.get', (_: unknown, e: { name: string }) => ({ value: host.env[e.name] }))
   on('fs.exists', (_: unknown, e: { path: string }) => ({
     value: e.path in files || (shipped !== undefined && isShipped(e.path)),
   }))
@@ -121,6 +144,63 @@ test('a relative folder is refused', async ($, on) => {
   expect(Object.keys(files).length).toBe(0)
 })
 
+test('Windows finds the folder from USERPROFILE', async ($, on) => {
+  const files = fake(on, {}, undefined, WINDOWS)
+  const ran = await $.command.run(RUN)
+
+  expect(windowsFile(files, `${WIN}/statusline-command.sh`)).toBe('NEW SCRIPT')
+  expect(
+    windowsFile(files, `${WIN}/statusline-settings.sh`)?.includes(`f='${WIN}/settings.json'`),
+  ).toBe(true)
+  expect(ran.text?.includes(`\`! sh '${WIN}/statusline-settings.sh'\``)).toBe(true)
+})
+
+test('on Windows USERPROFILE wins over a HOME set for other tools', async ($, on) => {
+  const files = fake(on, {}, undefined, { ...WINDOWS, env: { ...WINDOWS.env, HOME: 'D:\\git-home' } })
+  await $.command.run(RUN)
+
+  expect(windowsFile(files, `${WIN}/statusline-command.sh`)).toBe('NEW SCRIPT')
+})
+
+test('a Windows folder argument is taken, backslashes and all', async ($, on) => {
+  const files = fake(on, {}, undefined, WINDOWS)
+  await $.command.run({ ...RUN, args: 'D:\\cfg\\' })
+
+  expect(windowsFile(files, 'D:/cfg/statusline-command.sh')).toBe('NEW SCRIPT')
+})
+
+test('a tilde argument opens from the Windows home', async ($, on) => {
+  const files = fake(on, {}, undefined, WINDOWS)
+  await $.command.run({ ...RUN, args: '~/alt' })
+
+  expect(windowsFile(files, 'C:/Users/me/alt/statusline-command.sh')).toBe('NEW SCRIPT')
+})
+
+test('off Windows a drive path is refused, as no folder is there', async ($, on) => {
+  const files = fake(on, {})
+  const ran = await $.command.run({ ...RUN, args: 'C:\\cfg' })
+
+  expect(Object.keys(files).length).toBe(0)
+  expect(ran.text?.includes('is not an absolute folder path')).toBe(true)
+})
+
+test('off Windows HOME is the home, whatever USERPROFILE says', async ($, on) => {
+  const env = { HOME: '/home/me', USERPROFILE: 'C:\\Users\\me' }
+  const files = fake(on, {}, undefined, { platform: 'wsl', env })
+  await $.command.run(RUN)
+
+  expect(files['/home/me/.claude/statusline-command.sh']).toBe('NEW SCRIPT')
+  expect(Object.keys(files).every(name => name.startsWith('/home/me/.claude/'))).toBe(true)
+})
+
+test('no home folder at all asks for a folder', async ($, on) => {
+  const files = fake(on, {}, undefined, { platform: 'windows', env: {} })
+  const ran = await $.command.run(RUN)
+
+  expect(Object.keys(files).length).toBe(0)
+  expect(ran.text?.includes('/statusline-install <folder>')).toBe(true)
+})
+
 test('a Mac gets the universal binary, run without bash', async ($, on) => {
   const files = fake(on, {}, {})
   const ran = await $.command.run(RUN)
@@ -196,6 +276,13 @@ test('the preview asks for an install when there is no binary', async ($, on) =>
   const ran = await $.command.run(PREVIEW)
 
   expect(ran.text?.startsWith('No status line binary in /cfg. Run /statusline-install first.')).toBe(true)
+})
+
+test('the preview finds a Windows folder too', async ($, on) => {
+  fake(on, {}, undefined, WINDOWS)
+  const ran = await $.command.run(PREVIEW)
+
+  expect(ran.text?.startsWith(`No status line binary in ${WIN}.`)).toBe(true)
 })
 
 test('the bash fallback gets no layout file and no editor', async ($, on) => {

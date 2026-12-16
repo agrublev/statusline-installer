@@ -1,4 +1,4 @@
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 const COMMAND = 'statusline-install'
 const PREVIEW = 'statusline-preview'
@@ -75,13 +75,34 @@ const parseSettings = (text: string) => {
   }
 }
 
-/** Resolves the config folder: argument, then $CLAUDE_CONFIG_DIR, then ~/.claude. */
-const resolveDir = (arg: string, configDir = '', home = '') => {
-  const asked = arg.trim().replace(/^(["'])(.*)\1$/, '$2')
-  const dir = asked || configDir || (home && `${home}/.claude`)
-  const full = home ? dir.replace(/^~(?=$|\/)/, () => home) : dir
+/** True for `/folder`; on Windows for `C:/folder` too. */
+const isAbsolute = (path: string, isWindows: boolean) =>
+  path.startsWith('/') || (isWindows && /^[A-Za-z]:\//.test(path))
+
+/**
+ * Resolves the config folder: argument, then $CLAUDE_CONFIG_DIR, then ~/.claude.
+ * On Windows `\` becomes `/`, which Windows and bash both read.
+ */
+const resolveDir = (arg: string, configDir = '', home = '', isWindows = false) => {
+  const slashes = (path: string) => (isWindows ? path.replaceAll('\\', '/') : path)
+  const asked = slashes(arg.trim().replace(/^(["'])(.*)\1$/, '$2'))
+  const base = slashes(home).replace(/\/+$/, '')
+  const dir = asked || slashes(configDir) || (base && `${base}/.claude`)
+  const full = base ? dir.replace(/^~(?=$|\/)/, () => base) : dir
 
   return full.replace(/\/+$/, '')
+}
+
+/** The config folder a command's argument asks for, and whether it can be used. */
+const findDir = async ($: EngineInterface, arg: string) => {
+  const isWindows = (await $.session.info()).platform === 'windows'
+  // Windows names the home folder in USERPROFILE and sets no HOME of its own.
+  const home = isWindows
+    ? (await $.env.get('USERPROFILE')) || (await $.env.get('HOME'))
+    : await $.env.get('HOME')
+  const dir = resolveDir(arg, await $.env.get('CLAUDE_CONFIG_DIR'), home, isWindows)
+
+  return { dir, isUsable: isAbsolute(dir, isWindows) }
 }
 
 /** The file in bin/ built for this machine, from `uname -sm`; '' when none is. */
@@ -119,13 +140,18 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: COMMAND }, async ($, e) => {
-    const dir = resolveDir(
-      e.args,
-      await $.env.get('CLAUDE_CONFIG_DIR'),
-      await $.env.get('HOME'),
-    )
+    const { dir, isUsable } = await findDir($, e.args)
 
-    if (!dir.startsWith('/')) {
+    if (!dir) {
+      return {
+        text: [
+          'Not installed: no config folder was found.',
+          `Give it: /${COMMAND} <folder>`,
+        ].join('\n'),
+      }
+    }
+
+    if (!isUsable) {
       return { text: `Not installed: "${dir}" is not an absolute folder path.` }
     }
 
@@ -286,14 +312,10 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: PREVIEW }, async ($, e) => {
-    const dir = resolveDir(
-      e.args,
-      await $.env.get('CLAUDE_CONFIG_DIR'),
-      await $.env.get('HOME'),
-    )
+    const { dir, isUsable } = await findDir($, e.args)
     const binary = `${dir}/${BINARY}`
 
-    if (!dir.startsWith('/') || !(await $.fs.exists(binary))) {
+    if (!isUsable || !(await $.fs.exists(binary))) {
       return {
         text: [
           `No status line binary in ${dir}. Run /${COMMAND} first.`,
